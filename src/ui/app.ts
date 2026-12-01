@@ -13,7 +13,7 @@ import type { Ctx, Screen } from './ctx';
 import { dialog, h, icon, toast } from './dom';
 import { gameScreen } from './game';
 import { homeScreen, localDialog } from './home';
-import { pairDialog, watchPairing } from './pair';
+import { pairDialog, pairOnline, settlePair, watchPairing } from './pair';
 import { rulesScreen } from './rules';
 import { settingsScreen } from './settings';
 
@@ -44,6 +44,7 @@ export function startApp(root: HTMLElement): void {
       const a = await fetchGames(lang());
       if (!a.ok) return;
       games = a.data;
+      if (ctx.peer) settlePair(ctx.peer, games.games);
       if (games.name) useName(games.name);
       setAccountEmail(games.email);
       void refreshPush(games.vapid);
@@ -86,6 +87,11 @@ export function startApp(root: HTMLElement): void {
       // Two phones without a network (the iPhone app).
       screen?.destroy(); // the game that was open lets go of its copy first
       screen = null;
+      const online = ctx.peer ? pairOnline(ctx.peer) : null;
+      if (online !== null) {
+        ctx.go(`#/game/${online}`); // it waits on the server for the other phone
+        return;
+      }
       const pair = ctx.peer ? PairGame.open(ctx.peer) : null;
       if (!pair) {
         ctx.go('#/');

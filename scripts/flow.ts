@@ -4,7 +4,8 @@
  * a complete two-player game played by the bot (src/core/bot.ts) through `act` (only the actor may act, a stale `n` is
  * refused, versions go up, `game` with the current version answers `same`, views never show other players' tiles, the
  * draw pile or the seed), a game continued from a real table (the board, what each player holds, the order and who is
- * on turn, and with --local photos read through a stand-in for Anthropic's API), chat and nudges, the rematch (invited, accepted, starts by itself), a three-player game with a
+ * on turn, and with --local photos read through a stand-in for Anthropic's API), a game two phones played between them
+ * that goes on online (`adopt`: the lobby, the second phone bringing more moves, a join by code), chat and nudges, the rematch (invited, accepted, starts by itself), a three-player game with a
  * player who resigns, a player who deletes themselves mid-game, leaving and declining in a lobby, the games list and
  * opponents, and with the admin password every admin action. Pushes and mails are checked in push.log and mail.log of
  * the server's data directory: who got which, and that players looking at a game get none.
@@ -26,7 +27,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TILES } from '../src/config';
 import { botAction } from '../src/core/bot';
-import { type Action, type OpenView, type View, viewActor } from '../src/core/engine';
+import { type Action, type OpenView, type State, type View, actor, apply, newGame, openViewFor, viewActor, viewFor } from '../src/core/engine';
 import { Rng } from '../src/core/rng';
 import { CODE_CHARS, CODE_LENGTH, type GameDetail, type GamesAnswer, type GameSummary } from '../src/net/protocol';
 
@@ -286,6 +287,36 @@ async function play(d: Device, g: GameDetail): Promise<GameDetail> {
   check(r.game.v === g.v + 1, `${d.label} act: v ${g.v} → ${r.game.v}, expected +1`);
   check(r.game.view.moves === g.view!.moves + 1, `${d.label} act: moves ${g.view!.moves} → ${r.game.view.moves}`);
   return r.game;
+}
+
+/**
+ * A game two phones played between them without a server (airplane mode, src/game/pair.ts), `actions` actions in: what
+ * a phone sends with `adopt`, and the state it has.
+ */
+function pairGame(seed: number, actions: number): { pair: { id: string; seed: number; options: State['options']; moves: { seat: number; action: Action }[] }; state: State } {
+  const options: State['options'] = { market: true, companies: 'liquidate', hideCash: false, hideShares: false };
+  const state = newGame(seed, 2, options);
+  const rng = new Rng(seed);
+  const moves: { seat: number; action: Action }[] = [];
+  while (moves.length < actions && state.phase !== 'over') {
+    const seat = actor(state);
+    const action = botAction(openViewFor(state, seat), rng, 1);
+    check(apply(state, seat, action) === null, 'the bot plays by the rules');
+    moves.push({ seat, action });
+  }
+  return { pair: { id: `flow${rand(6)}`, seed, options, moves }, state };
+}
+
+/** What `d` sees of the game it sits in is what the phones' game says seat `seat` sees. */
+function checkAdopted(g: GameDetail, state: State, seat: number, where: string): void {
+  const v = g.view!;
+  const want = viewFor(state, seat);
+  check(g.status === 'active' && g.you === seat && v.you === seat, `${where}: sits in seat ${seat} of a running game (${g.status}, ${g.you})`);
+  check(v.moves === state.moves && v.turn === want.turn && v.phase === want.phase, `${where}: where the game was (${v.moves} moves, ${v.phase})`);
+  check(JSON.stringify(v.board) === JSON.stringify(want.board), `${where}: the board`);
+  check(JSON.stringify(v.hand) === JSON.stringify(want.hand), `${where}: their tiles ${JSON.stringify(v.hand)} / ${JSON.stringify(want.hand)}`);
+  check(JSON.stringify(v.players) === JSON.stringify(want.players), `${where}: everyone's cash and shares`);
+  check(JSON.stringify(v.log) === JSON.stringify(want.log), `${where}: the story so far`);
 }
 
 // ─── The flow ──────────────────────────────────────────────────────────────
@@ -666,6 +697,70 @@ async function flow(): Promise<string> {
   await B.ok('join', { code: g5.code });
   await A.ok('leave', { id: id5 });
   await B.refused('no_game', 'game', { id: id5 });
+
+  // ── Game P: a game two phones played between them goes on online ──
+  step = 'pair';
+  {
+    const p = pairGame(7001, 40);
+    const early = { ...p.pair, moves: p.pair.moves.slice(0, 30) };
+    await A.broken(400, 'adopt', { pair: { ...early, id: 'x' }, seat: 1 });
+    await A.broken(400, 'adopt', { pair: early, seat: 2 });
+    await A.refused('pair_moves', 'adopt', { pair: { ...early, moves: [...early.moves, { seat: 0, action: { t: 'place', tile: 999 } }] }, seat: 1 });
+    // A's phone plays seat 1, and asks first: a lobby that only waits for the other phone.
+    let gp: GameDetail = (await A.ok('adopt', { pair: early, seat: 1 })).game;
+    const idP = gp.id;
+    check(gp.status === 'lobby' && gp.max === 2 && gp.seats.length === 1 && gp.pair === p.pair.id && gp.view === null, `the first phone gets a lobby: ${JSON.stringify(gp).slice(0, 300)}`);
+    check(gp.options.market === true, 'with the options of the phones\' game');
+    await A.refused('started', 'options', { id: idP, max: 3, options: { market: false } });
+    await A.refused('started', 'import', { id: idP, board: null });
+    await A.refused('few_players', 'start', { id: idP });
+    check((await A.ok('adopt', { pair: early, seat: 1 })).game.id === idP, 'asking again gives the same lobby');
+    await A.refused('pair_taken', 'adopt', { pair: early, seat: 0 });
+    await B.refused('pair_taken', 'adopt', { pair: p.pair, seat: 1 });
+    await C.refused('pair_taken', 'adopt', { pair: { ...p.pair, seed: p.pair.seed + 1 }, seat: 0 });
+    const listed = (await A.games()).games.find((g) => g.id === idP);
+    check(listed?.pair === p.pair.id && listed.status === 'lobby', 'the lobby is in the list, with the game it continues');
+    news();
+    // B's phone played on meanwhile: it brings ten more moves, takes seat 0, and the game goes on.
+    const gpB: GameDetail = (await B.ok('adopt', { pair: p.pair, seat: 0 })).game;
+    check(gpB.id === idP && gpB.pair === p.pair.id, 'the second phone lands in the same game');
+    checkAdopted(gpB, p.state, 0, 'B');
+    gp = await A.game(idP);
+    checkAdopted(gp, p.state, 1, 'A');
+    check(gp.seats[1].pid === A.pid && gp.seats[0].pid === B.pid, 'each sits where they sat on their phone');
+    if (logPushes) check(about(news().pushes, idP, A).length >= 1, 'A hears the game goes on');
+    check((await B.ok('adopt', { pair: p.pair, seat: 0 })).game.status === 'active', 'asking again once it runs gives the game');
+    await C.refused('pair_taken', 'adopt', { pair: p.pair, seat: 0 });
+    // And it plays on as any online game, to the end.
+    const seatsP = seating(gp, [A, B]);
+    let cur = gp;
+    for (let i = 0; i < 600 && cur.status === 'active'; i++) {
+      const d = seatsP.get(viewActor(cur.view!))!;
+      cur = await play(d, await d.game(idP));
+    }
+    check(cur.status === 'over' && cur.view!.result !== null, 'the game from two phones is played to the end online');
+
+    // The other way in: someone joins the lobby with its code (the other player on another device).
+    const q = pairGame(7002, 13);
+    let gq: GameDetail = (await A.ok('adopt', { pair: q.pair, seat: 0 })).game;
+    check(gq.status === 'lobby', 'a second game from two phones');
+    const gqC: GameDetail = (await C.ok('join', { code: gq.code })).game;
+    checkAdopted(gqC, q.state, 1, 'C by code');
+    gq = await A.game(gq.id);
+    checkAdopted(gq, q.state, 0, 'A');
+    await A.ok('act', { id: gq.id, n: gq.view!.moves, action: { t: 'resign' } });
+
+    // A lobby that is cancelled gives the game back: it can be brought again.
+    const r = pairGame(7003, 5);
+    const first = (await A.ok('adopt', { pair: r.pair, seat: 0 })).game as GameDetail;
+    await A.ok('leave', { id: first.id });
+    const again = (await A.ok('adopt', { pair: r.pair, seat: 0 })).game as GameDetail;
+    check(again.id !== first.id && again.status === 'lobby', 'after cancelling, the same game makes a new lobby');
+    await A.ok('leave', { id: again.id });
+    // A game that is over has nothing to go on with.
+    await B.refused('pair_moves', 'adopt', { pair: pairGame(7004, Infinity).pair, seat: 0 });
+    news();
+  }
 
   // ── Game T: a game continued from a real table ──
   step = 'table';

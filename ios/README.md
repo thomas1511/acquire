@@ -49,9 +49,18 @@ verbinding. Dat kost batterij; het kan uit in het menu van het potje ("Scherm ni
 toch op slot of de app naar de achtergrond, dan vinden ze elkaar daarna opnieuw en loopt het potje vanzelf bij. Het
 potje blijft bewaard; op het startscherm staat het onder "Vliegtuigmodus".
 
+## Later online verder
+
+Ga je uit elkaar terwijl het potje nog loopt, dan kan het naar de server: in het menu van het potje **Online verder
+spelen**. Dat heeft internet nodig. De ander krijgt de vraag vanzelf als de telefoons nog bij elkaar zijn; anders
+kiest die later hetzelfde in het eigen menu, of doet mee met de code (dat kan ook in de PWA, waar je wel meldingen
+krijgt). Daarna is het een gewoon online potje. Terug naar vliegtuigmodus kan niet.
+
 ## Testen zonder twee telefoons
 
 - **Twee simulators** op dezelfde Mac vinden elkaar ook: de app in allebei starten en Vliegtuigmodus openen.
+  Om "Online verder spelen" te proberen zonder de echte server: `npm run dev` laten draaien, de app bouwen met
+  `VITE_API_URL=http://127.0.0.1:8797/api.php npm run ios:web`, en daarna weer gewoon `npm run ios:web`.
 - **Twee tabbladen** op de dev-server (`npm run dev`): open `http://localhost:5173/?peer=Thomas` en `…/?peer=Bram`. Elk
   tabblad is dan een "telefoon" met eigen opslag; de berichten gaan via een BroadcastChannel.
 - `npm test` speelt hele potjes tussen twee telefoons in het geheugen, ook met een verbinding die wegvalt.

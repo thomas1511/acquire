@@ -63,7 +63,7 @@
 
 declare(strict_types=1);
 
-const SCHEMA = 2;
+const SCHEMA = 3;
 const MAX_BODY = 65536;
 const SCAN_BODY = 4194304; // a `scan` request carries a photo (the app scales it down first)
 
@@ -165,6 +165,8 @@ const ERROR_TEXTS = [
     'blocked' => 'You can\'t play online',
     'name' => 'Choose a name first',
     'not_ready' => 'Not every player has entered what they hold',
+    'pair_moves' => 'That is not a game the rules allow',
+    'pair_taken' => 'That game is already played online',
     'no_scan' => 'Photos can\'t be read on this server',
     'scan_failed' => 'The photo could not be read',
     // A game continued from a real table (LQ_SETUP_ERRORS in rules.php).
@@ -221,7 +223,7 @@ const LANG_FALLBACK = [
 
 /** The columns of `games` that lists need: everything but the (large) state. */
 const GAME_COLUMNS = 'g.id, g.code, g.status, g.host, g.max, g.options, g.board, g.v, g.moves, g.turns, g.turn, g.actor, g.winners,
-    g.autostart, g.rematch, g.created, g.started, g.ended, g.updated';
+    g.autostart, g.rematch, g.created, g.started, g.ended, g.updated, g.pair';
 
 if (is_file(__DIR__ . '/config.php')) {
     require_once __DIR__ . '/config.php';
@@ -303,6 +305,7 @@ function handle(PDO $db, array $req, int $now): array
         'options' => optionsRequest($db, $req, $now),
         'import' => importRequest($db, $req, $now),
         'setup' => setupRequest($db, $req, $now),
+        'adopt' => adoptRequest($db, $req, $now),
         'scan' => scanRequest($db, $req, $now),
         'game' => gameRequest($db, $req, $now),
         'act' => actRequest($db, $req, $now),
@@ -485,6 +488,10 @@ function createTables(PDO $db): void
         autostart INTEGER NOT NULL DEFAULT 0, rematch INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL,
         started INTEGER NOT NULL DEFAULT 0, ended INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL)');
     addColumns($db, 'games', ['setup' => 'TEXT']); // SCHEMA 2
+    // `pair`: the id of the game between two phones (airplane mode) this game continues (see adoptRequest), else NULL.
+    // While such a game is a lobby, `setup` is JSON { pair: { seed, moves, seat } }: what the phone brought.
+    addColumns($db, 'games', ['pair' => 'TEXT']); // SCHEMA 3
+    $db->exec('CREATE INDEX IF NOT EXISTS games_pair ON games (pair)');
     $db->exec('CREATE INDEX IF NOT EXISTS games_status ON games (status, updated)');
     // Who sits where. `owner` '' is a deleted player (their seats in finished games stay, without a name); `name` their
     // name when they joined (shown when they have none any more); `joined`: when they joined (0 = invited, not yet);
@@ -1346,6 +1353,11 @@ function joinGame(PDO $db, array $g, string $owner, string $name, int $now): arr
         }
         addSeat($db, $id, (int) value($db, 'SELECT COALESCE(MAX(seat), -1) + 1 FROM seats WHERE game = ?', [$id]), $owner, $now);
         q($db, 'UPDATE games SET v = v + 1, updated = ? WHERE id = ?', [$now, $id]);
+        // A game from two phones needs nothing more than its second player: it goes on at once.
+        if (pairSetup($g) !== null) {
+            startGame($db, gameRow($db, $id), $owner, $now);
+            $started = true;
+        }
     } else {
         // An invitation accepted: that may complete an autostart lobby (a join by code never starts one).
         q($db, 'UPDATE seats SET joined = ?, name = ? WHERE game = ? AND seat = ?', [$now, $name, $id, (int) $seat['seat']]);
@@ -1400,8 +1412,8 @@ function optionsRequest(PDO $db, array $req, int $now): array
         if ($g['host'] !== $owner) {
             throw new Refusal(seatOf($db, $id, $owner) === null ? 'not_seated' : 'not_host');
         }
-        if ($g['status'] !== 'lobby') {
-            throw new Refusal('started');
+        if ($g['status'] !== 'lobby' || $g['pair'] !== null) {
+            throw new Refusal('started'); // a game from two phones is already being played, with the options it has
         }
         $max = max($max, (int) value($db, 'SELECT COUNT(*) FROM seats WHERE game = ?', [$id]));
         q($db, 'UPDATE games SET max = ?, options = ?, v = v + 1, updated = ? WHERE id = ?',
@@ -1434,8 +1446,9 @@ function startRequest(PDO $db, array $req, int $now): array
 /**
  * Start lobby `$g` (started by `$starter`, '' when it started by itself): drop the seats of invitations nobody accepted,
  * number the others 0, 1, … in the order they joined, and deal the game from a new random seed (or, in a lobby that
- * continues a game from a real table, build it from what everyone entered: see tableSetup). Everyone else hears it
- * started, the first to act that it's their turn. A Refusal ('few_players') with fewer than MIN_PLAYERS, 'not_ready' or a
+ * continues a game from a real table, build it from what everyone entered: see tableSetup; in one that continues a game
+ * from two phones, play that game's moves again: see pairStart). Everyone else hears it started, the first to act that
+ * it's their turn. A Refusal ('few_players') with fewer than MIN_PLAYERS, 'not_ready' or a
  * setup error from a real table that isn't complete. Call inside a write.
  */
 function startGame(PDO $db, array $g, string $starter, int $now): void
@@ -1447,10 +1460,18 @@ function startGame(PDO $db, array $g, string $starter, int $now): void
     }
     q($db, 'DELETE FROM seats WHERE game = ? AND joined = 0', [$id]);
     renumberSeats($db, $id, array_map('intval', $joined));
+    $pair = pairSetup($g);
+    if ($pair !== null && $pair['seat'] === 1) {
+        renumberSeats($db, $id, [1, 0]); // the host sits where they sat on their phone
+    }
     $owners = seatOwners($db, $id);
     $seed = random_int(1, 0x7fffffff);
-    $table = tableSetup($db, $g, $owners);
-    $state = $table === null ? lqNewGame($seed, count($owners), gameOptions($g)) : lqImportGame($seed, gameOptions($g), $table);
+    if ($pair !== null) {
+        $state = pairStart($db, $id, $pair, gameOptions($g), $seed, $now);
+    } else {
+        $table = tableSetup($db, $g, $owners);
+        $state = $table === null ? lqNewGame($seed, count($owners), gameOptions($g)) : lqImportGame($seed, gameOptions($g), $table);
+    }
     q($db, 'UPDATE seats SET setup = NULL WHERE game = ?', [$id]);
     $actor = lqActor($state);
     q($db, 'UPDATE games SET status = \'active\', seed = ?, state = ?, board = ?, moves = ?, turns = ?, turn = ?, actor = ?,
@@ -1593,7 +1614,7 @@ function importRequest(PDO $db, array $req, int $now): array
         if ($g['host'] !== $owner) {
             throw new Refusal(seatOf($db, $id, $owner) === null ? 'not_seated' : 'not_host');
         }
-        if ($g['status'] !== 'lobby') {
+        if ($g['status'] !== 'lobby' || $g['pair'] !== null) {
             throw new Refusal('started');
         }
         $setup = gameSetup($g);
@@ -1706,6 +1727,160 @@ function importDetail(array $g, array $rows, int $you): ?array
         }
     }
     return ['board' => $setup['board'], 'first' => $first >= 0 ? $first : $host, 'ready' => $ready, 'mine' => $mine, 'left' => $left];
+}
+
+// ─── Games: continuing one from two phones (airplane mode) ─────────────────
+
+/** Most moves a game from two phones may bring (MAX_MOVES in src/game/pair.ts). */
+const PAIR_MOVES = 4000;
+
+/** What lobby row `$g` continues from two phones: ['seed', 'moves' => [['seat', 'action'], …], 'seat' => the host's], or null. */
+function pairSetup(array $g): ?array
+{
+    if (($g['pair'] ?? null) === null || $g['status'] !== 'lobby' || ($g['setup'] ?? null) === null) {
+        return null;
+    }
+    $pair = json_decode((string) $g['setup'], true)['pair'] ?? null;
+    return is_array($pair) && is_int($pair['seed'] ?? null) && is_array($pair['moves'] ?? null) && in_array($pair['seat'] ?? null, [0, 1], true)
+        ? ['seed' => $pair['seed'], 'moves' => $pair['moves'], 'seat' => $pair['seat']] : null;
+}
+
+/** A game of two dealt from `$seed` with `$moves` played, or null when the rules refuse one of them. */
+function pairState(int $seed, array $options, array $moves): ?array
+{
+    $state = lqNewGame($seed, 2, $options);
+    foreach ($moves as $m) {
+        if (lqApply($state, $m['seat'], $m['action']) !== null) {
+            return null;
+        }
+    }
+    return $state;
+}
+
+/** A move as text, the same whatever order its fields came in (moveKey in src/game/pair.ts). */
+function pairMoveKey(array $move): string
+{
+    $action = $move['action'];
+    ksort($action);
+    return json_encode([$move['seat'], $action]);
+}
+
+/** Whether the list `$long` starts with all of `$short`. */
+function pairExtends(array $long, array $short): bool
+{
+    if (count($long) < count($short)) {
+        return false;
+    }
+    foreach ($short as $i => $m) {
+        if (pairMoveKey($long[$i]) !== pairMoveKey($m)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * { t: 'adopt', token, pair: { id, seed, options, moves }, seat } → { game }: go on online with a game that two phones
+ * played between them without a server (airplane mode, src/game/pair.ts). `pair` is that game as the phone has it,
+ * `seat` the seat the phone plays (0 or 1).
+ *
+ * The first phone to ask gets a lobby for two with itself in it; the game is checked by playing its moves through the
+ * rules here. The second phone asks the same with the same game (its id and seed are what only those two phones know)
+ * and takes the other seat, or anyone joins with the lobby's code; either way the game then goes on at once, with the
+ * server as referee (see pairStart). While it is a lobby, whichever phone brings more moves of the same game brings it
+ * up to date (one may have played on while the other was out of reach).
+ *
+ * Errors: pair_moves (not a game the rules allow, or one that is over), pair_taken (it already goes on online and you
+ * are not in it, or you ask for the seat the other phone has), too_many, name, blocked.
+ */
+function adoptRequest(PDO $db, array $req, int $now): array
+{
+    $owner = requireOwner($db, $req);
+    $pair = $req['pair'] ?? null;
+    $seat = $req['seat'] ?? null;
+    if (!is_array($pair) || !is_string($pair['id'] ?? null) || !preg_match('/^[0-9a-z]{6,40}$/', $pair['id'])
+        || !is_int($pair['seed'] ?? null) || $pair['seed'] < 1 || $pair['seed'] > 0xFFFFFFFF
+        || !is_array($pair['moves'] ?? null) || !array_is_list($pair['moves']) || count($pair['moves']) > PAIR_MOVES
+        || !in_array($seat, [0, 1], true)) {
+        fail(400, 'Bad pair');
+    }
+    $moves = [];
+    foreach ($pair['moves'] as $m) {
+        if (!is_array($m) || !in_array($m['seat'] ?? null, [0, 1], true) || !is_array($m['action'] ?? null)) {
+            fail(400, 'Bad pair');
+        }
+        $moves[] = ['seat' => $m['seat'], 'action' => $m['action']];
+    }
+    $id = $pair['id'];
+    $seed = $pair['seed'];
+    $options = reqOptions($pair);
+    return inWrite($db, function () use ($db, $owner, $id, $seed, $options, $moves, $seat, $now): array|Refusal {
+        $name = playerCheck($db, $owner, $now);
+        $g = one($db, 'SELECT * FROM games WHERE pair = ?', [$id]);
+        if ($g === null) {
+            $limit = 'create:' . addressHash();
+            if (overLimit($db, $limit, CREATES, CREATE_WINDOW, $now)) {
+                return new Refusal('too_many');
+            }
+            $state = pairState($seed, $options, $moves);
+            if ($state === null || $state['phase'] === 'over') {
+                return new Refusal('pair_moves');
+            }
+            countLimit($db, $limit, CREATE_WINDOW, $now);
+            $new = newGame($db, $owner, 2, $options, false, $now);
+            q($db, 'UPDATE games SET pair = ?, setup = ? WHERE id = ?',
+                [$id, json_encode(['pair' => ['seed' => $seed, 'moves' => $moves, 'seat' => $seat]]), $new]);
+            addSeat($db, $new, 0, $owner, $now);
+            return ['game' => gameDetail($db, gameRow($db, $new), $owner, $now)];
+        }
+        $gid = (int) $g['id'];
+        $mine = seatOf($db, $gid, $owner);
+        $stored = pairSetup($g);
+        if ($stored === null) {
+            // It goes on online already: yours if you play in it.
+            return $mine === null ? new Refusal('pair_taken') : ['game' => gameDetail($db, $g, $owner, $now)];
+        }
+        if ($seed !== $stored['seed'] || ($mine === null) === ($seat === $stored['seat'])) {
+            return new Refusal('pair_taken'); // not the same game, or the seat the other phone plays
+        }
+        // More moves of the same game than the lobby has: this phone played on.
+        if (count($moves) > count($stored['moves']) && pairExtends($moves, $stored['moves'])) {
+            $state = pairState($seed, gameOptions($g), $moves);
+            if ($state !== null && $state['phase'] !== 'over') {
+                $stored['moves'] = $moves;
+                q($db, 'UPDATE games SET setup = ?, v = v + 1, updated = ? WHERE id = ?', [json_encode(['pair' => $stored]), $now, $gid]);
+                $g = gameRow($db, $gid);
+            }
+        }
+        if ($mine !== null) {
+            return ['game' => gameDetail($db, $g, $owner, $now)];
+        }
+        $out = joinGame($db, $g, $owner, $name, $now);
+        return $out instanceof Refusal ? $out : ['game' => $out];
+    });
+}
+
+/**
+ * The state a game from two phones (`$pair`, see pairSetup) goes on with as game `$id`: its moves played again through
+ * the rules, and kept as this game's moves. Both phones knew the seed, and with it the draw pile and what the market
+ * would do; from here the server is the referee, so the pile is shuffled anew and the market gets a new course. The
+ * tiles the players hold stay what they were. Call inside a write.
+ */
+function pairStart(PDO $db, int $id, array $pair, array $options, int $seed, int $now): array
+{
+    $state = pairState($pair['seed'], $options, $pair['moves']) ?? throw new RuntimeException('Game ' . $id . ' has moves the rules refuse');
+    for ($i = count($state['pile']) - 1; $i > 0; $i--) {
+        $j = random_int(0, $i);
+        [$state['pile'][$i], $state['pile'][$j]] = [$state['pile'][$j], $state['pile'][$i]];
+    }
+    $state['seed'] = $seed;
+    $state['rng'] = random_int(0, 0xFFFFFFFF);
+    foreach ($pair['moves'] as $n => $m) {
+        q($db, 'INSERT OR REPLACE INTO moves (game, n, seat, action, at) VALUES (?, ?, ?, ?, ?)',
+            [$id, $n, $m['seat'], json_encode($m['action'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), $now]);
+    }
+    q($db, 'UPDATE games SET setup = NULL WHERE id = ?', [$id]);
+    return $state;
 }
 
 // ─── Photos of a real table, read by Claude ────────────────────────────────
@@ -2372,7 +2547,7 @@ function gameSummary(array $g, array $seats, string $owner, string $lang, int $n
         'winners' => array_map('intval', json_decode((string) $g['winners'], true) ?: []),
         'board' => is_array($board) ? $board : null,
         'companies' => gameOptions($g)['companies'],
-    ];
+    ] + (($g['pair'] ?? null) === null ? [] : ['pair' => (string) $g['pair']]);
 }
 
 /** GameDetail (protocol.ts): game row `$g` (all columns) as `$owner` sees it. */
@@ -2393,7 +2568,8 @@ function gameDetail(PDO $db, array $g, string $owner, int $now): array
     }
     $state = $g['state'] === null ? null : json_decode((string) $g['state'], true);
     $import = importDetail($g, $rows, $you);
-    return ($import === null ? [] : ['import' => $import]) + ($g['status'] === 'lobby' && scanKey() !== '' ? ['scan' => true] : []) + [
+    return ($import === null ? [] : ['import' => $import]) + ($g['status'] === 'lobby' && scanKey() !== '' ? ['scan' => true] : [])
+        + (($g['pair'] ?? null) === null ? [] : ['pair' => (string) $g['pair']]) + [
         'id' => $id,
         'code' => $g['code'],
         'status' => $g['status'],

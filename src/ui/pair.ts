@@ -1,10 +1,13 @@
-import { PAIR_VERSION, type PairMessage, type PairSave, dealPair, keepPair, readPair, replay, savedPair } from '../game/pair';
+import { PAIR_VERSION, type PairMessage, type PairSave, dealPair, dropPair, keepPair, readPair, replay, savedPair } from '../game/pair';
 import { tr } from '../i18n';
+import { call, gameOf } from '../net/client';
+import { ensureClaimed } from '../net/identity';
 import type { Peer, PeerInfo } from '../net/peer';
+import type { GameSummary } from '../net/protocol';
 import { prefs } from '../prefs';
 import { companiesField, saveCompanies, savedCompanies } from './companies';
 import type { Ctx } from './ctx';
-import { type Dialog, dialog, fill, h, icon, toast } from './dom';
+import { type Dialog, confirmDialog, dialog, fill, h, icon, toast } from './dom';
 import { portraitEl } from './portrait';
 import { type Secrecy, secrecyFields } from './secrecy';
 
@@ -12,6 +15,9 @@ import { type Secrecy, secrecyFields } from './secrecy';
  * Airplane mode (the iPhone app): two phones find each other without a network and play a game (src/game/pair.ts).
  * Both open this dialog; each sees the other in "Nearby"; one taps the other, the other says yes, and the game opens
  * on both (#/pair).
+ *
+ * A game can leave the phones later: "Go on online" (goOnline) takes it to the server, where it goes on as an ordinary
+ * online game for when the two are no longer together.
  *
  * An invitation is not a game yet. The inviter deals one and sends it (`invite`); the other answers `accept`; only
  * then does the inviter keep the game and send it back (`game`), and the other keeps it when it arrives. So a game
@@ -29,12 +35,88 @@ let asking: { id: string; d: Dialog } | null = null;
 
 const send = (peer: Peer, to: string, m: PairMessage): void => peer.send(to, m);
 
-/** The game on this device that is still being played, if any. */
+/** The game on this device that is still being played between the phones, if any (not one that went online). */
 export function pairInPlay(peer: Peer): PairSave | null {
   const save = savedPair(peer.store);
-  if (!save || !save.ids.includes(peer.me().id)) return null;
+  if (!save || !save.ids.includes(peer.me().id) || pairOnline(peer) !== null) return null;
   const state = replay(save);
   return state && state.phase !== 'over' ? save : null;
+}
+
+// ─── Going on online ─────────────────────────────────────────────────────────
+
+/** "<pair id>:<game id>": the game on this device waits on the server, as that lobby, for the other phone. */
+const ONLINE_KEY = 'lq.pair.online';
+
+/** The id of the online lobby the game on this device moved to, or null if it is still the phones'. */
+export function pairOnline(peer: Peer): number | null {
+  const save = savedPair(peer.store);
+  const [pair, game] = (peer.store.get(ONLINE_KEY) ?? '').split(':');
+  return save && pair === save.id && Number(game) > 0 ? Number(game) : null;
+}
+
+/**
+ * Your online games as the server has them now, against the game on this device: once it goes on online it is no
+ * longer the phones' (it would run apart from the server's), and a lobby that was cancelled gives it back to them.
+ */
+export function settlePair(peer: Peer, games: readonly GameSummary[]): void {
+  const save = savedPair(peer.store);
+  const game = save ? games.find((g) => g.pair === save.id) : undefined;
+  if (save && game && game.status !== 'lobby') dropPair(peer.store);
+  if (save && game && game.status === 'lobby') peer.store.set(ONLINE_KEY, `${save.id}:${game.id}`);
+  else if (peer.store.get(ONLINE_KEY) !== null) peer.store.remove(ONLINE_KEY);
+}
+
+/**
+ * Take the game on this device to the server and open it there. The first phone gets a lobby that waits for the
+ * other; the second one makes it go on (php/api.php, adoptRequest). The other phone hears it if it is in reach.
+ */
+export async function goOnline(ctx: Ctx): Promise<void> {
+  const peer = ctx.peer;
+  const save = peer ? savedPair(peer.store) : null;
+  const seat = peer && save ? save.ids.indexOf(peer.me().id) : -1;
+  if (!peer || !save || seat < 0) return;
+  await ensureClaimed(); // a phone that was never online has no player yet
+  const a = await call({ t: 'adopt', pair: { id: save.id, seed: save.seed, options: save.options, moves: save.moves }, seat });
+  const game = gameOf(a);
+  if (!game) {
+    const code = a.ok ? 'no_game' : a.code;
+    toast(tr(`error.${code}` as 'error.offline'), 'error');
+    if (code === 'pair_taken') {
+      // It goes on without this device: nothing to play here any more.
+      dropPair(peer.store);
+      peer.store.remove(ONLINE_KEY);
+      ctx.go('#/');
+    }
+    return;
+  }
+  peer.send(save.ids[1 - seat], { t: 'online', id: save.id });
+  if (game.status === 'lobby') peer.store.set(ONLINE_KEY, `${save.id}:${game.id}`);
+  else {
+    dropPair(peer.store);
+    peer.store.remove(ONLINE_KEY);
+  }
+  void ctx.refreshGames();
+  ctx.go(`#/game/${game.id}`);
+}
+
+/** The menu's "Go on online": say what it does first. */
+export async function askGoOnline(ctx: Ctx): Promise<void> {
+  const save = ctx.peer ? savedPair(ctx.peer.store) : null;
+  if (!ctx.peer || !save) return;
+  const name = pairOpponent(ctx.peer, save);
+  if (await confirmDialog(tr('online.title'), tr('online.text', { name }), tr('online.yes'), tr('cancel'))) await goOnline(ctx);
+}
+
+/** The game the other phone said it took online, asked about once. */
+let followed = '';
+
+/** The other phone took the game online: follow it? */
+async function askFollow(ctx: Ctx, save: PairSave): Promise<void> {
+  if (followed === save.id) return;
+  followed = save.id;
+  const name = pairOpponent(ctx.peer!, save);
+  if (await confirmDialog(tr('online.askTitle', { name }), tr('online.askText', { name }), tr('online.yes'), tr('pair.no'))) await goOnline(ctx);
 }
 
 /** The other player's name in a game kept on this device. */
@@ -51,6 +133,11 @@ export function watchPairing(ctx: Ctx): void {
   const peer = ctx.peer;
   if (!peer) return;
   peer.on((e) => {
+    if (e.t === 'join') {
+      // The game on this phone went online while the other was out of reach: say so now.
+      const moved = savedPair(peer.store);
+      if (moved && pairOnline(peer) !== null && moved.ids.includes(e.peer.id)) send(peer, e.peer.id, { t: 'online', id: moved.id });
+    }
     if (e.t === 'join' || e.t === 'trouble') return sheet?.draw();
     if (e.t === 'leave') {
       if (pending?.ids[1] === e.id) pending = null;
@@ -94,6 +181,9 @@ export function watchPairing(ctx: Ctx): void {
         accepted = null;
         toast(tr('pair.withdrawn'));
       }
+    } else if (m.t === 'online') {
+      const save = savedPair(peer.store);
+      if (save && save.id === m.id && save.ids.includes(e.from) && save.ids.includes(peer.me().id) && pairOnline(peer) === null) void askFollow(ctx, save);
     } else if (m.t === 'game' && accepted) {
       const game = readPair(m.game);
       if (!game || game.id !== accepted.id || game.ids[0] !== e.from || !replay(game)) return;

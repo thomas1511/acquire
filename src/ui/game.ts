@@ -4,7 +4,7 @@ import type { BotLevel } from '../core/bot';
 import { type Action, type Ev, type View, canEnd, mine, netWorth, viewActor } from '../core/engine';
 import { type GameHost, LocalGame, OnlineGame } from '../game/host';
 import { PAIR_ID, PairGame } from '../game/pair';
-import { deniedNotice, pairDialog } from './pair';
+import { askGoOnline, deniedNotice, pairDialog } from './pair';
 import { displayName, joinNames, money, ordinal, tr } from '../i18n';
 import { LIVE_URL, call, gameOf } from '../net/client';
 import { inApp } from '../net/peer';
@@ -263,6 +263,9 @@ export function gameScreen(host: GameHost, ctx: Ctx): Screen {
               icon('phone'),
               tr(awakeOn() ? 'awake.off' : 'awake.on'),
             )
+          : null,
+        host instanceof PairGame && d.status === 'active'
+          ? h('button', { class: 'menu-item', onclick: () => (dlg.close(), void askGoOnline(ctx)) }, icon('users'), tr('online.go'))
           : null,
         d.code ? h('button', { class: 'menu-item', onclick: () => (dlg.close(), shareCode(d.code)) }, icon('share'), tr('lobby.share')) : null,
         d.status === 'active' && d.you >= 0

@@ -1,7 +1,7 @@
 {
   "name": "liquidate",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n web,php -c cyan,magenta \"vite\" \"PHP_CLI_SERVER_WORKERS=4 php -q -d log_errors=1 -d display_errors=0 -d error_log=/dev/stderr -S 127.0.0.1:8797 -t php\"",

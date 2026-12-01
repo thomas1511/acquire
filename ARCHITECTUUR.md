@@ -261,6 +261,31 @@ tot nu toe. De regels zijn deterministisch, dus beide spelen dezelfde zetten na 
 **Wat het kost**: beide telefoons kennen de seed, dus de trekstapel en andermans tegels zitten in het geheugen van
 elke telefoon. Het spel toont ze niet, maar een scheidsrechter is er niet. Prima voor twee mensen naast elkaar.
 
+### Online verder: van de telefoons naar de server
+
+Een vliegtuigpotje hoeft niet op de telefoons te blijven. Ga je uit elkaar, dan kiest een van de twee in het menu van
+het potje **Online verder spelen** (`goOnline` in `src/ui/pair.ts`) en gaat het verder als gewoon online potje, met
+de server als scheidsrechter.
+
+- **`adopt`** (`adoptRequest` in `api.php`): de telefoon stuurt het potje zoals hij het heeft (id, seed, opties, alle
+  zetten) en zijn stoel. De server speelt de zetten na met zijn eigen regels; klopt er een niet, of is het potje
+  afgelopen, dan weigert hij (`pair_moves`).
+- **De eerste telefoon** krijgt een lobby voor twee die alleen wacht (`games.pair` is het id van het vliegtuigpotje,
+  `games.setup` bewaart `{ pair: { seed, moves, seat } }`). Er valt niets in te stellen.
+- **De tweede telefoon** doet hetzelfde met hetzelfde potje: id en seed samen zijn wat alleen die twee telefoons
+  weten, en gelden als toegangsbewijs. Hij krijgt de andere stoel en het potje gaat meteen verder. Zijn de telefoons
+  nog bij elkaar, dan hoort de tweede het via de verbinding (`{ t: 'online' }`) en hoeft hij alleen ja te zeggen.
+  Meedoen kan ook met de code van de lobby, bijvoorbeeld vanuit de PWA op een ander toestel.
+- **Wie meer zetten heeft, wint**: speelde een telefoon nog door terwijl de ander al online ging, dan brengt hij zijn
+  langere lijst mee, zolang die begint met wat de server al had.
+- **Bij het begin** (`pairStart`): iedereen zit op de stoel van zijn telefoon, de zetten staan in `moves`, en omdat
+  beide telefoons de seed kenden schudt de server de trekstapel opnieuw en krijgt de beurs een nieuwe koers. Vanaf
+  hier is alles wat nog komt weer geheim; de tegels die je al had, kende de andere telefoon al.
+- **Op de telefoon**: zolang de lobby wacht, is het potje daar niet meer te spelen (`lq.pair.online`); annuleer je de
+  lobby, dan is het weer van de telefoons. Loopt het online, dan verdwijnt de kopie (`settlePair`).
+
+Terug van de server naar de telefoons kan niet: de server geeft de seed en de stapel niet prijs.
+
 ### De verbinding (`src/net/peer.ts`)
 
 `Peer` is wat het spel ziet: wie er in de buurt verbonden is, en JSON-berichten naar één van hen. Hoe die reizen is

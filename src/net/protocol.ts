@@ -38,6 +38,8 @@ export const ERROR_CODES = [
   'not_ready', // a game continued from a real table: not every player has entered what they hold
   'no_scan', // this server can't read photos (no API key)
   'scan_failed', // the photo could not be read
+  'pair_moves', // a game from two phones (airplane mode) that the rules refuse, or that is over
+  'pair_taken', // that game already goes on online, without you
   // a game continued from a real table (SETUP_ERRORS in src/core/engine.ts)
   'setup_board',
   'setup_hand',
@@ -97,6 +99,8 @@ export interface GameSummary {
   board: number[] | null;
   /** The company set it is played with (its colours in the small picture); absent from servers before 2026-10-06. */
   companies?: Companies;
+  /** The id of the game between two phones (airplane mode) it continues (see `adopt`); absent otherwise. */
+  pair?: string;
 }
 
 /**
@@ -161,6 +165,11 @@ export interface GameDetail {
   import?: ImportDetail;
   /** A lobby on a server that can read photos (`scan`). */
   scan?: boolean;
+  /**
+   * The id of the game between two phones (airplane mode) this one continues (see `adopt`); absent otherwise. As a
+   * lobby it waits for the other phone and has nothing to set.
+   */
+  pair?: string;
   created: number;
   updated: number;
 }
@@ -192,6 +201,12 @@ export type Request =
   | { t: 'import'; id: number; board?: number[] | null; first?: number; order?: number[] }
   /** In such a lobby: the tiles, cash and shares you hold at the table. → { game } */
   | { t: 'setup'; id: number; hand: number[]; cash: number; shares: number[] }
+  /**
+   * Go on online with a game two phones played between them (airplane mode, src/game/pair.ts): `pair` is that game as
+   * this phone has it, `seat` the seat this phone plays. The first phone gets a lobby, the second one (or whoever joins
+   * with its code) makes it go on. → { game }
+   */
+  | { t: 'adopt'; pair: { id: string; seed: number; options: Options; moves: { seat: number; action: Action }[] }; seat: number }
   /** A photo (JPEG, base64) of the board (host → { board }) or of your things (→ HandScan), read by the server. */
   | { t: 'scan'; id: number; kind: 'board' | 'hand'; image: string }
   /** The game, if its version isn't `v` any more. → { game } or { same: true } */

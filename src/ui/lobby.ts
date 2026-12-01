@@ -20,6 +20,8 @@ export function lobbyView(host: OnlineGame, ctx: Ctx): HTMLElement {
   const joined = d.seats.filter((s) => s.joined);
   const err = (code: string) => toast(tr(`error.${code}` as 'error.offline'), 'error');
   const companies = companiesOf(d.options);
+  // A game from two phones (airplane mode) that goes on here: it only waits for the other phone.
+  const pair = d.pair !== undefined;
 
   const join = async () => {
     const a = await call({ t: 'join', code: d.code });
@@ -52,15 +54,15 @@ export function lobbyView(host: OnlineGame, ctx: Ctx): HTMLElement {
   return h(
     'section',
     { class: 'lobby' },
-    h('p', { class: 'eyebrow' }, tr('lobby.title')),
-    h('h2', null, isHost ? tr('lobby.yours') : tr('lobby.of', { name: displayName(d.seats.find((s) => s.seat === d.host)?.name ?? '') })),
+    h('p', { class: 'eyebrow' }, tr(pair ? 'home.pair' : 'lobby.title')),
+    h('h2', null, pair ? tr('online.lobbyTitle') : isHost ? tr('lobby.yours') : tr('lobby.of', { name: displayName(d.seats.find((s) => s.seat === d.host)?.name ?? '') })),
     code,
     h(
       'div',
       { class: 'row center' },
       h('button', { class: 'btn primary', onclick: () => void shareCode(d.code) }, icon('share', 18), tr('lobby.share')),
     ),
-    h('p', { class: 'hint center' }, tr('lobby.hint')),
+    h('p', { class: 'hint center' }, tr(pair ? 'online.lobby' : 'lobby.hint')),
     h(
       'ul',
       { class: 'seats' },
@@ -77,7 +79,7 @@ export function lobbyView(host: OnlineGame, ctx: Ctx): HTMLElement {
       ),
       ...Array.from({ length: Math.max(0, d.max - d.seats.length) }, () => h('li', { class: 'free' }, h('span', { class: 'dot' }), tr('lobby.free'))),
     ),
-    isHost
+    isHost && !pair
       ? h(
           'div',
           { class: 'options' },
@@ -119,14 +121,16 @@ export function lobbyView(host: OnlineGame, ctx: Ctx): HTMLElement {
             ? h('div', { class: 'secrets' }, d.options.hideCash ? secretTag(tr('secret.cash')) : null, d.options.hideShares ? secretTag(tr('secret.shares')) : null)
             : null,
         ),
-    tableSection(host),
+    pair ? null : tableSection(host),
     d.import && isHost && !tableReady(host) ? h('p', { class: 'hint center' }, tr('error.not_ready')) : null,
     h(
       'div',
       { class: 'row center' },
       d.you < 0 ? h('button', { class: 'btn primary', onclick: () => void join() }, tr('lobby.join')) : null,
       me && !me.joined ? h('button', { class: 'btn primary', onclick: () => void join() }, tr('lobby.accept')) : null,
-      isHost
+      pair
+        ? h('p', { class: 'muted' }, h('span', { class: 'pulse' }), tr('online.waiting'))
+        : isHost
         ? h(
             'button',
             { class: 'btn primary', disabled: joined.length < RULES.minPlayers || !tableReady(host), onclick: () => void start() },

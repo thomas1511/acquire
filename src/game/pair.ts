@@ -51,6 +51,8 @@ export type PairMessage =
   | { t: 'accept'; id: string }
   /** No, or not any more (the inviter took the invitation back). `why: 'version'`: the phones run different versions. */
   | { t: 'decline'; id: string; why?: 'version' }
+  /** The sender took game `id` to the server to go on online (src/ui/pair.ts, goOnline): the other phone can follow. */
+  | { t: 'online'; id: string }
   /** The whole game as the sender has it. */
   | { t: 'game'; game: PairSave };
 
