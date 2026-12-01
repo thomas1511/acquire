@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Liquidate beheer</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="admin.css" />
+    <!--
+      De beheeromgeving van Liquidate: één pagina met tabbladen (admin.html#overzicht, #potjes, #potjes/<id> voor één
+      potje, #spelers en #server) achter één wachtwoord. De code staat in admin.js, de opmaak in admin.css. Alles gaat
+      met POST { t: 'admin', password, action, … } naar api.php (acties: overview, games, game, delete_game, players,
+      rename, email, block, unplayer, pushtest, mailtest, server). Het wachtwoord staat in config.php naast api.php
+      (LIQUIDATE_ADMIN_PASSWORD). Alleen voor de beheerder, dus alleen in het Nederlands en niet in de taalbestanden.
+    -->
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-inner">
+        <a class="brand" href="#overzicht"><img src="favicon.svg" alt="" /><span>Liquidate <small>beheer</small></span></a>
+        <div class="actions" id="actions" hidden>
+          <span class="status" id="status" role="status"></span>
+          <button class="btn" id="refresh" type="button">Vernieuwen</button>
+          <button class="btn" id="logout" type="button">Uitloggen</button>
+        </div>
+        <nav class="tabs" id="tabs" aria-label="Beheer" hidden></nav>
+      </div>
+    </header>
+
+    <main>
+      <form class="card" id="login" hidden>
+        <h2>Inloggen</h2>
+        <p class="sub">Alleen voor de beheerder van Liquidate.</p>
+        <label for="password">Wachtwoord</label>
+        <input id="password" type="password" autocomplete="current-password" required />
+        <label class="remember"><input id="remember" type="checkbox" checked /> Onthouden op dit apparaat</label>
+        <button class="btn primary" type="submit">Inloggen</button>
+        <div class="error" id="login-error" role="alert"></div>
+      </form>
+
+      <div id="dash" hidden>
+        <!-- ─── Overzicht ─────────────────────────────────────────────────── -->
+        <section class="panel" id="panel-overzicht" hidden>
+          <div class="filters">
+            <span class="label" id="period-label">Periode</span>
+            <div class="seg" id="periods" role="group" aria-labelledby="period-label"></div>
+            <span class="range" id="range"></span>
+          </div>
+
+          <div class="tiles" id="tiles"></div>
+
+          <section class="card">
+            <h2>Actieve gebruikers</h2>
+            <p class="sub">Apparaten die het spel openden: op die dag, in de 7 dagen en in de 30 dagen tot en met die dag.</p>
+            <ul class="legend" id="legend-active"></ul>
+            <div class="chart" id="chart-active"></div>
+          </section>
+
+          <section class="card">
+            <h2>Potjes per dag</h2>
+            <p class="sub">
+              Gestart: online potjes (een potje telt één keer, met hoeveel spelers ook) en potjes tegen de computer. De lijn
+              telt de online potjes die die dag afliepen.
+            </p>
+            <ul class="legend" id="legend-games"></ul>
+            <div class="chart" id="chart-games"></div>
+          </section>
+
+          <section class="card">
+            <h2>Nieuwe apparaten per dag</h2>
+            <p class="sub">Browsers en apparaten die het spel voor het eerst openden.</p>
+            <div class="chart" id="chart-devices"></div>
+          </section>
+
+          <details class="card">
+            <summary>Alle cijfers per dag</summary>
+            <div class="table-wrap scroll"><table id="table-days"></table></div>
+          </details>
+
+          <section class="card notes">
+            <h2>Zo wordt er geteld</h2>
+            <ul>
+              <li>
+                Een <b>apparaat</b> is een browser (of later een app) met een eigen geheime code; het spel heeft geen
+                accounts. Wie op telefoon én laptop speelt, telt twee apparaten maar is één <b>speler</b> als hij zijn naam
+                met zijn e-mailadres op beide heeft gezet. Wie zijn browsergegevens wist, is een nieuw apparaat.
+              </li>
+              <li>
+                <b>Actief</b>: het spel geopend (of er iets in gedaan) op die dag. ‘In 7 dagen’ en ‘in 30 dagen’ tellen elk
+                apparaat één keer, ook als het vaker actief was. Welk apparaat op welke dag actief was, blijft 30 dagen
+                bewaard; daarna alleen de tellingen.
+              </li>
+              <li>
+                <b>Potjes</b>: online telt de server zelf (gestart als de host op Start drukt, afgerond als het potje
+                afloopt, ook als iemand opgeeft). Een potje tegen de computer meldt het spel bij de start; hoe het afloopt,
+                weet de server niet.
+              </li>
+              <li>Dagen lopen van middernacht tot middernacht, Nederlandse tijd. De cijfers van vandaag lopen nog op.</li>
+            </ul>
+          </section>
+        </section>
+
+        <!-- ─── Potjes ────────────────────────────────────────────────────── -->
+        <section class="panel" id="panel-potjes" hidden>
+          <div id="games-list">
+            <div class="filters">
+              <div class="seg" id="game-status" role="group" aria-label="Status"></div>
+              <input
+                class="search"
+                id="game-q"
+                type="search"
+                placeholder="Zoek op naam of code"
+                aria-label="Zoek een potje op spelersnaam of code"
+                autocomplete="off"
+              />
+            </div>
+
+            <section class="card">
+              <h2>Potjes</h2>
+              <p class="sub" id="games-sub">Laatst bijgewerkt eerst.</p>
+              <p class="result" id="games-result" role="status"></p>
+              <div class="table-wrap"><table id="table-games" class="clickable"></table></div>
+              <div class="pager" id="games-pager" hidden>
+                <button class="btn small" id="games-prev" type="button">‹ Vorige</button>
+                <span id="games-page"></span>
+                <button class="btn small" id="games-next" type="button">Volgende ›</button>
+              </div>
+            </section>
+
+            <section class="card notes">
+              <h2>Zo staan de potjes erin</h2>
+              <ul>
+                <li>
+                  <b>Lobby</b>: aangemaakt, de host heeft nog niet op Start gedrukt. <b>Bezig</b>: wordt gespeeld; de vetgedrukte
+                  speler is aan zet. <b>Klaar</b>: afgelopen (einde verklaard, vastgelopen of iemand gaf op).
+                </li>
+                <li>
+                  Een groene stip: die speler had het potje (of zijn lijst) de laatste minuut open. Grijs en schuin: uitgenodigd,
+                  nog niet ingegaan.
+                </li>
+                <li>Klik op een potje voor het bord, ieders geld, aandelen en tegels, alle zetten en de chat.</li>
+              </ul>
+            </section>
+          </div>
+
+          <div id="game-detail" hidden>
+            <div class="detail-bar">
+              <a class="btn" href="#potjes">‹ Alle potjes</a>
+              <button class="btn danger" id="game-delete" type="button">Verwijderen</button>
+            </div>
+            <p class="result" id="game-result" role="status"></p>
+            <div id="game-body"></div>
+          </div>
+        </section>
+
+        <!-- ─── Spelers ───────────────────────────────────────────────────── -->
+        <section class="panel" id="panel-spelers" hidden>
+          <div class="filters">
+            <input
+              class="search"
+              id="player-q"
+              type="search"
+              placeholder="Zoek op naam of e-mailadres"
+              aria-label="Zoek een speler op naam of e-mailadres"
+              autocomplete="off"
+            />
+          </div>
+
+          <section class="card">
+            <h2>Spelers</h2>
+            <p class="sub" id="players-sub"></p>
+            <div class="result" id="players-result" role="status"></div>
+            <div class="table-wrap scroll tall"><table id="table-players"></table></div>
+          </section>
+
+          <section class="card notes">
+            <h2>Zo werkt het</h2>
+            <ul>
+              <li>
+                Een <b>speler</b> is een naam met alles wat erbij hoort; hij kan op meer <b>apparaten</b> spelen als hij zijn
+                naam met zijn e-mailadres bewaart. <i>Push</i>: hoeveel browsers meldingen aan hebben. <i>Mails</i>: of hij een
+                mail wil als hij aan zet is.
+              </li>
+              <li>
+                <b>Wijzig</b>: een andere naam (bijvoorbeeld voor een grove naam; het spel neemt hem over bij de volgende keer
+                dat het de lijst ophaalt) of een ander e-mailadres. Een leeg e-mailadres haalt het adres weg. Naam kwijt? Zet
+                hier zijn e-mailadres bij zijn naam; daarna haalt hij hem in het spel terug met een code die naar dat adres
+                gaat. Ga eerst na dat de naam echt van die persoon is.
+              </li>
+              <li>
+                <b>Blokkeer</b>: de server weigert dan wat de speler probeert (foutcode <code>blocked</code>), zoals potjes
+                maken, meedoen en chatten. <i>Deblokkeer</i> draait dat terug.
+              </li>
+              <li>
+                <b>Testpush</b> stuurt een melding naar elke browser van de speler, en laat zien wat de pushdiensten
+                antwoorden: 201 is afgeleverd, 404 of 410 betekent dat dat abonnement niet meer bestaat.
+              </li>
+              <li>
+                <b>Verwijder</b> is voor wie dat per mail vraagt (in het spel: Instellingen › <i>Speler verwijderen</i>). Alles
+                wat de server over hem bewaart gaat weg, en potjes die nog bezig zijn eindigen alsof hij opgaf.
+              </li>
+            </ul>
+          </section>
+        </section>
+
+        <!-- ─── Server ────────────────────────────────────────────────────── -->
+        <section class="panel" id="panel-server" hidden>
+          <section class="card">
+            <h2>Server</h2>
+            <p class="sub" id="server-sub">Wat api.php over zichzelf zegt.</p>
+            <dl class="facts" id="server-facts"></dl>
+            <ul class="warnings" id="server-warnings"></ul>
+          </section>
+
+          <section class="card">
+            <h2>E-mail testen</h2>
+            <p class="sub">
+              Stuurt een testmail zoals de codes voor <i>Naam bewaren</i> en de beurtmails verstuurd worden, en laat het hele
+              gesprek met de mailserver zien (zonder gebruikersnaam en wachtwoord). Zo zie je waar het misgaat als mails niet
+              aankomen.
+            </p>
+            <form class="inline-form" id="mailtest">
+              <input id="mailtest-to" type="email" placeholder="Jouw e-mailadres" autocomplete="email" required />
+              <button class="btn primary" type="submit">Stuur testmail</button>
+            </form>
+            <div id="mailtest-result" role="status"></div>
+          </section>
+
+          <section class="card notes">
+            <h2>Instellingen: config.php</h2>
+            <p>
+              Alle geheimen en instellingen staan in <code>config.php</code> naast <code>api.php</code>: op de server
+              <code>/srv/liquidate/site/config.php</code>, bij <code>npm run dev</code> <code>php/config.php</code>. Het
+              bestand staat niet in git en <code>npm run deploy</code> laat het staan. Een wijziging werkt binnen een paar
+              seconden, zonder herstart.
+            </p>
+            <ul>
+              <li><code>LIQUIDATE_ADMIN_PASSWORD</code>: het wachtwoord van deze pagina; zonder blijft hij dicht.</li>
+              <li>
+                <code>LIQUIDATE_SMTP_HOST</code> (<code>smtp.transip.email</code>), <code>LIQUIDATE_SMTP_PORT</code>
+                (<code>465</code>), <code>LIQUIDATE_SMTP_USER</code>, <code>LIQUIDATE_SMTP_PASS</code> en
+                <code>LIQUIDATE_MAIL_FROM</code>: de mailbox waarmee codes en beurtmails verstuurd worden.
+              </li>
+              <li>
+                <code>LIQUIDATE_VAPID_PUBLIC</code>, <code>LIQUIDATE_VAPID_PRIVATE</code> (pad naar het PEM-bestand, buiten de
+                webroot) en <code>LIQUIDATE_VAPID_SUBJECT</code> (<code>mailto:…</code>): pushmeldingen in de browser. Maak de
+                sleutels met <code>npm run vapid</code>.
+              </li>
+              <li><code>LIQUIDATE_URL</code>: het adres van het spel (<code>https://liquidate.titho.nl/</code>), voor links in mails en pushes.</li>
+              <li>
+                <code>BALLFUSE_DATA_DIR</code>: de map met de database (<code>/srv/liquidate/data</code>); die regel schrijft
+                <code>add-game</code> zelf. Laat hem staan.
+              </li>
+            </ul>
+            <p>Zie <code>deploy/README.md</code> in de repo voor de hele uitleg.</p>
+          </section>
+        </section>
+      </div>
+    </main>
+
+    <div id="tip" role="tooltip" hidden></div>
+
+    <script src="admin.js"></script>
+  </body>
+</html>

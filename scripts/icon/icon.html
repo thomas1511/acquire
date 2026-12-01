@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  The app icon, drawn in plain SVG: the logo's city block (src/ui/logo.ts), flat squares on the ink background of the
+  home screen's night sky.
+  scripts/icon/render.sh renders it with headless Chrome to public/icon-512.png, icon-192.png, apple-touch-icon.png
+  and badge.png (?badge: white on transparent, for Android's notification bar).
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; background: transparent; }
+      svg { display: block; width: 100vw; height: 100vh; }
+    </style>
+  </head>
+  <body>
+    <svg id="icon" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"></svg>
+    <script>
+      const badge = location.search.includes('badge');
+      const svg = document.getElementById('icon');
+      const block = [5, 5, null, 6, 7, 1, null, 3, 3];
+      const colors = ['#e4572e', '#e8a317', '#2f9e5a', '#d13f7a', '#7a4fd3', '#2a6be0', '#0f9ea3', '#c9c3b7'];
+      let out = '';
+      if (!badge) {
+        out += '<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151b28"/><stop offset="1" stop-color="#0b0f17"/></linearGradient></defs>' +
+          '<rect width="512" height="512" fill="url(#bg)"/>';
+      }
+      const size = badge ? 120 : 92, gap = badge ? 16 : 12, start = (512 - (3 * size + 2 * gap)) / 2;
+      block.forEach((c, i) => {
+        const x = start + (i % 3) * (size + gap), y = start + Math.floor(i / 3) * (size + gap);
+        if (badge) {
+          if (c !== null) out += `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="10" fill="#fff"/>`;
+          return;
+        }
+        if (c === null) {
+          out += `<rect x="${x + 1}" y="${y + 1}" width="${size - 2}" height="${size - 2}" rx="8" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="2"/>`;
+          return;
+        }
+        out += `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="8" fill="${colors[c]}"/>`;
+      });
+      svg.innerHTML = out;
+    </script>
+  </body>
+</html>

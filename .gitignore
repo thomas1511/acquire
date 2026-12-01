@@ -1,24 +1,16 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
 node_modules
 dist
-dist-ssr
-*.local
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+*.log
+
+# The dev server's database (npm run dev) and the server's settings with passwords: never in git
+php/liquidate-data
+php/config.php
+
+# Keys (VAPID for web push) and other secrets
+secrets/
+
+# The iPhone app: the web build copied into it (npm run ios:web) and what Xcode makes
+ios/web
+ios/build
+xcuserdata

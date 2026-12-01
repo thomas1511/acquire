@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "liquidate-dev",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "PHP_CLI_SERVER_WORKERS=4 php -q -d log_errors=1 -d display_errors=0 -S 127.0.0.1:8797 -t php & exec npx vite --port 5183 --strictPort"],
+      "port": 5183
+    }
+  ]
+}

@@ -1,0 +1,6520 @@
+/*
+ * Liquidate looks like a trading floor over a city block. Calm neutral surfaces, so the companies' colours carry the
+ * game; cards with near-square corners, each marked by a crisp line that fades out along the edges (dividers fade out
+ * at both ends too); one signal colour (amber) for whatever wants your attention (your turn, your tiles, a choice to
+ * make) and ink for actions. In a game the top bar is one console: the players as a scoreboard, a turn strip below. The board is a city block of concrete plots on dark asphalt where
+ * the companies' buildings rise (SVG, src/ui/buildings.ts), outlined in a darker shade of their own colour. Light is
+ * day, dark is night (lit windows); that follows the device. The home screen opens on the city at night with a ticker.
+ * Archivo (titles, labels, numbers: narrow with fixed-width digits, like a ticker) and Instrument Sans (running text),
+ * both bundled so the game works offline.
+ */
+
+/* Registered so a card's corner lines can grow along its edges and change colour smoothly (see "Panels"). */
+@property --corner {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+@property --reach {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 22px;
+}
+
+:root {
+  color-scheme: light;
+  /* Surfaces and text. */
+  --bg: #f2f3f5;
+  --bg-2: #e8eaee;
+  --grid: rgba(15, 23, 42, 0.045);
+  --panel: #ffffff;
+  --panel-2: #f6f7f9;
+  --panel-3: #eceef2;
+  --ink: #0e1117;
+  --ink-2: #394150;
+  --muted: #6b7280;
+  --line: #e3e6eb;
+  --line-2: #cfd4dc;
+  --edge: #cfd4dc;
+  /* Actions: ink on day, light on night. */
+  --inv: #0e1117;
+  --inv-2: #262c38;
+  --inv-ink: #ffffff;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 18px -8px rgba(16, 24, 40, 0.14);
+  --shadow-lg: 0 2px 6px rgba(16, 24, 40, 0.06), 0 24px 48px -16px rgba(16, 24, 40, 0.3);
+  --glow: var(--shadow);
+  /* The signal colour, and money up and down. */
+  --accent: #f0a20c;
+  --accent-2: #c27c00;
+  --accent-ink: #1d1300;
+  --accent-wash: rgba(240, 162, 12, 0.13);
+  --gold: var(--accent);
+  --good: #13914a;
+  --bad: #d83a40;
+  /* The dark surfaces (the city at night on the home screen, toasts, the splash). */
+  --hud: #0d1118;
+  --hud-2: #161c27;
+  --hud-ink: #f1f3f7;
+  --hud-muted: #8f98aa;
+  --hud-line: rgba(255, 255, 255, 0.08);
+  /* The board: asphalt, concrete plots, buildings. */
+  --street: #2c313c;
+  --plinth: #1e222b;
+  --slab-edge: rgba(0, 0, 0, 0.3);
+  --lot: #eceef1;
+  --lot-2: #dfe2e8;
+  --lot-edge: #d2d6dd;
+  --lot-edge-2: #c6cbd3;
+  --lot-ink: #9aa1ad;
+  --win: #dceaf6;
+  --win-2: #a9bed2;
+  --b-line: #151922;
+  --b-shadow: rgba(15, 20, 30, 0.2);
+  --shade: #10141c;
+  --facade: 100%;
+  --stone: #b2b7c1;
+  --loose: #b2b7c1;
+  /* Tiles. */
+  --tile: #ffffff;
+  --tile-2: #f6f7f9;
+  --tile-edge: #cfd4dc;
+  --tile-ink: #0e1117;
+  /* Shapes, type, motion. */
+  --r-xs: 2px;
+  --r-sm: 3px;
+  --r: 4px;
+  --r-lg: 4px;
+  --r-card: 2px;
+  /* Cards: a crisp line in every corner that fades out along the edges; dividers fade out at both ends. */
+  --corner-c: rgba(14, 17, 23, 0.62);
+  --vline: linear-gradient(180deg, transparent 12%, var(--line-2) 50%, transparent 88%);
+  --hline: linear-gradient(90deg, transparent, var(--line-2) 20%, var(--line-2) 80%, transparent);
+  --display: 'Archivo Variable', 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --sans: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+  --gap: clamp(2px, 0.55vw, 6px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0a0c10;
+    --bg-2: #07090c;
+    --grid: rgba(255, 255, 255, 0.03);
+    --panel: #11141a;
+    --panel-2: #161a21;
+    --panel-3: #1d222b;
+    --ink: #eceef2;
+    --ink-2: #b6bcc8;
+    --muted: #7f8797;
+    --line: #232832;
+    --line-2: #313744;
+    --edge: #313744;
+    --inv: #eceef2;
+    --inv-2: #ffffff;
+    --inv-ink: #0a0c10;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -10px rgba(0, 0, 0, 0.6);
+    --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 28px 56px -16px rgba(0, 0, 0, 0.8);
+    --accent-2: #f5b43a;
+    --accent-wash: rgba(240, 162, 12, 0.12);
+    --good: #2bbf6a;
+    --bad: #f0575c;
+    --hud: #0d1118;
+    --street: #07090c;
+    --plinth: #040507;
+    --slab-edge: rgba(255, 255, 255, 0.06);
+    --lot: #1a1f28;
+    --lot-2: #222833;
+    --lot-edge: #272d38;
+    --lot-edge-2: #2d3440;
+    --lot-ink: #5b6375;
+    --win: #ffd27a;
+    --win-2: #263042;
+    --b-line: #05070a;
+    --b-shadow: rgba(0, 0, 0, 0.45);
+    --shade: #06080b;
+    --facade: 84%;
+    --stone: #5e6675;
+    --loose: #5e6675;
+    --tile: #1a1e26;
+    --tile-2: #151920;
+    --tile-edge: #313744;
+    --tile-ink: #eceef2;
+    --corner-c: rgba(255, 255, 255, 0.5);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  /* The page doesn't zoom, neither on a quick second tap (a + twice, a tile and confirm) nor with two fingers: only the
+     board does (zoom.ts). iOS also needs its gestures cancelled (app.ts). */
+  touch-action: pan-x pan-y;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* A faint grid behind everything, fading out towards the bottom: graph paper on the trading floor. */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 100vh;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 40px 40px;
+  -webkit-mask: linear-gradient(180deg, #000 0, transparent 70%);
+  mask: linear-gradient(180deg, #000 0, transparent 70%);
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+a {
+  color: inherit;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--accent-wash);
+}
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 13px;
+}
+.center {
+  text-align: center;
+  justify-content: center;
+}
+.money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.row.end {
+  justify-content: flex-end;
+}
+.lead {
+  font-size: 16px;
+  color: var(--ink-2);
+}
+.hint {
+  color: var(--muted);
+  margin: 4px 0 12px;
+}
+.fine {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0;
+  padding: 10px 14px;
+}
+
+/* ─── Buttons: flat, a hairline edge, ink for the main action ─────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: var(--r);
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  font: 600 14px/1.1 var(--display);
+  letter-spacing: 0.005em;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    box-shadow 0.2s,
+    transform 0.15s var(--ease),
+    opacity 0.15s;
+}
+.btn:hover:not(:disabled) {
+  background: var(--panel-2);
+  border-color: color-mix(in srgb, var(--line-2) 60%, var(--muted));
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.btn.primary {
+  background: var(--inv);
+  border-color: var(--inv);
+  color: var(--inv-ink);
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--inv-2);
+  border-color: var(--inv-2);
+  box-shadow: var(--shadow);
+}
+.btn.primary.wide,
+.btn.primary.grow,
+.big-btn.primary {
+  position: relative;
+  overflow: hidden;
+}
+/* A sweep of light over the main button when you point at it. */
+:is(.btn.primary.wide, .btn.primary.grow)::after {
+  content: '';
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 35%;
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--inv-ink) 18%, transparent) 50%, transparent);
+  transform: translateX(-180%) skewX(-18deg);
+  pointer-events: none;
+}
+:is(.btn.primary.wide, .btn.primary.grow):hover:not(:disabled)::after {
+  transition: transform 0.7s var(--ease);
+  transform: translateX(400%) skewX(-18deg);
+}
+.btn:disabled::after {
+  display: none;
+}
+.btn.danger {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+}
+.btn.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bad) 88%, black);
+  border-color: color-mix(in srgb, var(--bad) 88%, black);
+}
+.btn.ghost {
+  background: transparent;
+  border-color: var(--line-2);
+  box-shadow: none;
+}
+.btn.ghost:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.btn.outline {
+  background: var(--panel-2);
+}
+.btn.small {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: var(--r-sm);
+}
+.btn.wide {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 48px;
+  font-size: 15px;
+}
+.btn.grow {
+  flex: 1;
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  flex: none;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.15s var(--ease);
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--panel-2);
+  border-color: var(--line-2);
+}
+.icon-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.icon-btn.primary {
+  background: var(--inv);
+  border-color: var(--inv);
+  color: var(--inv-ink);
+}
+.icon-btn.primary:hover:not(:disabled) {
+  background: var(--inv-2);
+}
+
+/* A segmented control (also the tabs beside the board). */
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r);
+  background: var(--panel-3);
+  border: 1px solid var(--line);
+}
+.seg button {
+  min-width: 44px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  font: 600 14px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+.seg button:hover:not(.on):not(:disabled) {
+  color: var(--ink);
+}
+.seg button.on {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.1),
+    0 0 0 1px var(--line);
+}
+.seg button:disabled {
+  opacity: 0.35;
+}
+/* In a form the control spans the width, its choices share it. */
+.form > .seg {
+  display: flex;
+}
+.form > .seg button {
+  flex: 1;
+}
+
+.switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0;
+  cursor: pointer;
+}
+.switch input {
+  appearance: none;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 99px;
+  border: 0;
+  background: var(--line-2);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.22s var(--ease);
+}
+.switch input:checked {
+  background: var(--inv);
+}
+.switch input:checked::after {
+  transform: translateX(16px);
+  background: var(--inv-ink);
+}
+.switch input:disabled {
+  opacity: 0.4;
+}
+.switch span {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+}
+.switch small {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+input[type='text'],
+input[type='email'],
+.code-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r);
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  outline: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+/* At least 16px on touch screens: iOS zooms the whole page in on a smaller field you type in, and stays zoomed. */
+@media (pointer: coarse) {
+  input:is([type='text'], [type='email']):not(.code-input) {
+    font-size: 16px;
+  }
+}
+input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+.inline-form {
+  display: flex;
+  gap: 8px;
+}
+.inline-form input {
+  flex: 1;
+  min-width: 0;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field-label {
+  font: 600 11.5px/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-top: 14px;
+}
+.code-input {
+  font: 700 30px/1 var(--display);
+  letter-spacing: 0.4em;
+  text-align: center;
+  text-transform: uppercase;
+  min-height: 64px;
+}
+
+/* ─── Panels (one look for everything that holds content) ────────────────── */
+
+/* Near-square corners, each marked by a crisp line that fades out along the edges, over a faint rim. All painted as
+   backgrounds (no pseudo-elements, nothing clipped by overflow). Per card: --corner (the colour of the corner lines),
+   --reach (how far they run), --fill, --tint (a layer over the fill, e.g. a glow from a corner) and --rim. */
+.action,
+.lobby,
+.card,
+.since,
+.players,
+.log,
+.chat-wrap,
+.cards,
+.push-card,
+.notice,
+.empty-state,
+.companies,
+.big-btn,
+.hand,
+.end-box,
+.chain-card,
+.ticket,
+dialog.sheet {
+  --corner: var(--corner-c);
+  --reach: 22px;
+  --fill: var(--panel);
+  --tint: linear-gradient(transparent, transparent);
+  --rim: color-mix(in srgb, var(--line) 75%, transparent);
+  border: 1px solid transparent;
+  border-radius: var(--r-card);
+  background:
+    linear-gradient(90deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 0 0 / 50% 1px no-repeat border-box,
+    linear-gradient(270deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 100% 0 / 50% 1px no-repeat border-box,
+    linear-gradient(90deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 0 100% / 50% 1px no-repeat border-box,
+    linear-gradient(270deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 100% 100% / 50% 1px no-repeat border-box,
+    linear-gradient(180deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 0 0 / 1px 50% no-repeat border-box,
+    linear-gradient(0deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 0 100% / 1px 50% no-repeat border-box,
+    linear-gradient(180deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 100% 0 / 1px 50% no-repeat border-box,
+    linear-gradient(0deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 100% 100% / 1px 50% no-repeat border-box,
+    var(--tint) padding-box,
+    linear-gradient(var(--fill), var(--fill)) padding-box,
+    linear-gradient(var(--rim), var(--rim)) border-box;
+  box-shadow: var(--shadow);
+  transition:
+    --corner 0.3s ease,
+    --reach 0.5s var(--ease),
+    box-shadow 0.25s,
+    transform 0.2s var(--ease);
+}
+/* Wants your attention: amber corners and a glow from the top left corner that fades out. */
+.action:is(.ph-place, .ph-found, .ph-buy, .ph-choose, .ph-dispose, .ph-survivor, .ph-order),
+.since,
+.push-card,
+.end-box,
+.home-section.hot .cards,
+.game-screen.my-turn .hand {
+  --corner: var(--accent);
+  --reach: 28px;
+  --tint: radial-gradient(120% 140% at 0 0, var(--accent-wash), transparent 45%);
+}
+@keyframes corners {
+  to {
+    --reach: 52px;
+  }
+}
+
+/* ─── Screens and the top bar ─────────────────────────────────────────────── */
+
+.screen {
+  min-height: 100dvh;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  animation: fade-in 0.3s ease both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Things on a screen come in one after the other. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+}
+.tb-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.tb-title h1 {
+  margin: 0;
+  font: 700 18px/1.15 var(--display);
+}
+.tb-sub {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.status-chip {
+  flex: none;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font: 600 12px/1.2 var(--display);
+  max-width: 44vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.page > .topbar {
+  border-bottom-color: transparent;
+}
+.loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  color: var(--muted);
+  font: 500 14px/1 var(--display);
+}
+.spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--line-2);
+  border-top-color: var(--ink);
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ─── The game's top bar: one console ────────────────────────────────────────
+   Back and the game on the left, the players as a scoreboard in the middle, the menu on the right; under it, over the
+   full width, a strip that says whose turn it is. Dividers are hairlines that fade out at both ends. */
+.topbar.game-top {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: env(safe-area-inset-top) 0 0;
+  /* Solid, without the blur of other top bars: blurring the board that moves and scrolls under it, every frame, is
+     what makes a phone warm. */
+  background: var(--panel);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 12px 32px -24px rgba(16, 24, 40, 0.4);
+}
+.tb-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  max-width: 1400px;
+  height: 60px;
+  margin: 0 auto;
+  padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+}
+.tb-btn {
+  align-self: center;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+.tb-btn:hover:not(:disabled) {
+  background: var(--panel-3);
+  border-color: transparent;
+  color: var(--ink);
+}
+.game-top .tb-title {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 0 22px 0 8px;
+  background: var(--vline) 100% 0 / 1px 100% no-repeat;
+}
+.game-top:not(.in-game) .tb-title {
+  flex: 1;
+  background: none;
+}
+.game-top .tb-title h1 {
+  font: 800 12.5px/1 var(--display);
+  font-stretch: 118%;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.tb-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.game-top .tb-sub {
+  max-width: 24ch;
+  font-size: 12px;
+}
+.game-top .status-chip {
+  align-self: center;
+  margin: 0 6px;
+}
+
+/* The players: columns of a scoreboard. Whose turn it is: an amber line along the top that fades out at both ends and
+   a glow below it; while somebody else thinks, a light runs along the bottom. */
+.pods {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pods::-webkit-scrollbar {
+  display: none;
+}
+.pods > :first-child {
+  margin-left: auto;
+}
+.pods > :last-child {
+  margin-right: auto;
+}
+.pod {
+  --hi: linear-gradient(transparent, transparent);
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 22px 0 16px;
+  overflow: hidden;
+  background:
+    var(--hi),
+    var(--vline) 0 0 / 1px 100% no-repeat;
+  transition: opacity 0.3s;
+}
+.pod:last-child {
+  background:
+    var(--hi),
+    var(--vline) 0 0 / 1px 100% no-repeat,
+    var(--vline) 100% 0 / 1px 100% no-repeat;
+}
+.pod .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+.pod-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1;
+}
+.pod-name {
+  font: 600 10.5px/1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  max-width: 16ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pod-cash {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 17px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: color 0.3s;
+}
+.coin {
+  display: none;
+}
+.pod-cash.up {
+  color: var(--good);
+}
+.pod-cash.down {
+  color: var(--bad);
+}
+.pod-cash:is(.up, .down) {
+  animation: cash-pop 0.45s var(--spring);
+}
+@keyframes cash-pop {
+  40% {
+    transform: translateY(-2px);
+  }
+}
+.pod.me .pod-name {
+  color: var(--ink-2);
+}
+.pod.acting {
+  --hi:
+    linear-gradient(90deg, transparent, var(--accent) 20%, var(--accent) 80%, transparent) 0 0 / 100% 2px no-repeat,
+    linear-gradient(180deg, var(--accent-wash), transparent 85%);
+}
+.pod.acting .pod-name {
+  color: var(--accent-2);
+}
+.pod.acting:not(.me)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 40%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: think 1.6s var(--ease) infinite;
+}
+@keyframes think {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+.pod.out {
+  opacity: 0.45;
+}
+.pod .place {
+  margin-left: 2px;
+}
+.pod .dot {
+  position: absolute;
+  top: calc(50% - 19px);
+  left: 42px;
+  z-index: 1;
+  border: 2px solid var(--panel);
+  width: 10px;
+  height: 10px;
+}
+
+/* Whose turn: a strip under the players, over the full width; it flips over when the turn passes. Yours: an amber
+   glow that fades out to both sides, and a light that scans along the bottom. */
+.turn-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px max(16px, env(safe-area-inset-right)) 4px max(16px, env(safe-area-inset-left));
+  background:
+    var(--hline) 0 0 / 100% 1px no-repeat,
+    var(--panel-2);
+  color: var(--ink-2);
+  overflow: hidden;
+  transform-origin: 50% 0;
+}
+.tb-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--panel-3);
+  color: var(--ink);
+  font: 700 12px/1 var(--display);
+}
+.tb-text {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  line-height: 1.2;
+}
+.tb-text b {
+  flex: none;
+  font: 600 13.5px/1.2 var(--display);
+  color: var(--ink);
+}
+.tb-text span {
+  padding-left: 11px;
+  background: linear-gradient(var(--line-2), var(--line-2)) 0 55% / 1px 11px no-repeat;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.turn-banner.mine {
+  background:
+    var(--hline) 0 0 / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, var(--accent-wash) 22%, var(--accent-wash) 78%, transparent),
+    var(--panel-2);
+}
+.turn-banner.mine .tb-avatar {
+  box-shadow: 0 0 0 1.5px var(--accent);
+  animation: ring 1.8s ease-out infinite;
+}
+.turn-banner.mine .tb-text span {
+  color: var(--ink-2);
+}
+.turn-banner.mine::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 30%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: scan 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+@keyframes ring {
+  0% {
+    box-shadow:
+      0 0 0 1.5px var(--accent),
+      0 0 0 1.5px rgba(240, 162, 12, 0.5);
+  }
+  100% {
+    box-shadow:
+      0 0 0 1.5px var(--accent),
+      0 0 0 7px rgba(240, 162, 12, 0);
+  }
+}
+.turn-banner.over {
+  background:
+    var(--hline) 0 0 / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, var(--accent-wash) 22%, var(--accent-wash) 78%, transparent),
+    var(--panel-2);
+}
+.turn-banner.over .tb-avatar {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.dots {
+  display: inline-flex;
+  gap: 4px;
+  padding-left: 2px;
+}
+.dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: dot 1.2s ease-in-out infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@media (max-width: 760px) {
+  .game-top.in-game .tb-title {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .tb-row {
+    height: 54px;
+    padding-left: max(2px, env(safe-area-inset-left));
+    padding-right: max(2px, env(safe-area-inset-right));
+  }
+  .pod {
+    padding: 0 12px;
+  }
+  .pod-name {
+    font-size: 10px;
+    max-width: 9ch;
+  }
+  .pod .avatar {
+    display: none;
+  }
+  .pod .dot {
+    top: 9px;
+    left: auto;
+    right: 5px;
+  }
+  .pod-cash {
+    font-size: 15px;
+  }
+  .turn-banner {
+    justify-content: flex-start;
+    min-height: 34px;
+  }
+}
+
+/* ─── Game layout ─────────────────────────────────────────────────────────── */
+
+/* The height of the game's top bar (without the safe area), for what sticks below it. */
+.game-screen {
+  --top-h: 97px;
+}
+@media (max-width: 600px) {
+  .game-screen {
+    --top-h: 89px;
+  }
+}
+.game-grid {
+  display: grid;
+  gap: 18px;
+  padding: 12px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.play {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+@media (min-width: 1000px) {
+  .game-grid {
+    grid-template-columns: minmax(0, 1fr) 390px;
+    align-items: start;
+    padding-top: 18px;
+  }
+  .side .action-host {
+    max-width: none;
+    order: -3;
+  }
+  .side {
+    position: sticky;
+    top: calc(var(--top-h) + 18px + env(safe-area-inset-top));
+    max-height: calc(100dvh - var(--top-h) - 30px - env(safe-area-inset-top));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 2px 4px 12px 2px;
+    scrollbar-width: thin;
+  }
+}
+
+/* ─── The board: a city block, seen isometrically ─────────────────────────── */
+
+.board-wrap {
+  max-width: min(940px, calc((100dvh - 270px) * 1.76));
+  width: 100%;
+  margin: 0 auto;
+}
+/* Its shape comes from its aspect ratio (board.ts); everything on it is placed in % of it and sized in cqi (1% of its
+   width; a plot's diamond is about 9cqi wide). */
+.board {
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+}
+/* What zooms with two fingers (zoom.ts); zoomed in, the board is a window onto it and one finger moves it. */
+.board .stage {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.board .stage.zooming {
+  will-change: transform;
+}
+.board .stage.unzoom {
+  transition: transform 0.28s var(--ease);
+}
+.board.zoomed {
+  overflow: hidden;
+  overflow: clip;
+  touch-action: none;
+}
+.slab,
+.slab-glow,
+.ground,
+.city,
+.tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.slab,
+.slab-glow {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.slab {
+  filter: drop-shadow(0 22px 26px rgba(10, 15, 30, 0.22));
+}
+.slab :is(.street, .side) {
+  stroke: var(--slab-edge);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.slab .street {
+  fill: var(--street);
+}
+.slab .side {
+  fill: var(--plinth);
+}
+.slab .side.dark {
+  fill: color-mix(in srgb, var(--plinth) 70%, black);
+}
+.slab-glow {
+  opacity: 0;
+  transition: opacity 0.4s;
+  filter: drop-shadow(0 0 10px rgba(240, 162, 12, 0.55));
+}
+.slab-glow polygon {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.game-screen.my-turn .slab-glow {
+  opacity: 1;
+  animation: glow-pulse 2.4s ease-in-out infinite;
+}
+@keyframes glow-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+.board .axis {
+  position: absolute;
+  left: var(--ix);
+  top: var(--iy);
+  transform: translate(-50%, -50%);
+  transition:
+    left 0.5s var(--ease),
+    top 0.5s var(--ease);
+  color: var(--muted);
+  font: 600 clamp(9px, 1.2cqi, 11px) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+@media (max-width: 520px) {
+  .board .axis {
+    display: none;
+  }
+}
+
+/* The ground: a button per plot. Only the plot's diamond can be tapped (the button around it lets clicks through). */
+.ground {
+  isolation: isolate;
+}
+.cell {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lot-ink);
+  pointer-events: none;
+  cursor: default;
+}
+.cell:focus-visible {
+  outline: none;
+}
+.cell .lot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.cell .lot .top {
+  fill: var(--lot);
+  stroke: var(--lot-edge);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  pointer-events: visiblePainted;
+  transition: fill 0.25s ease;
+}
+.cell .lot .kerb {
+  fill: var(--lot-edge);
+}
+.cell .lot .kerb.dark {
+  fill: color-mix(in srgb, var(--lot-edge) 70%, var(--shade));
+}
+.cell:is(.chain, .loose) .lot .top {
+  fill: var(--lot-2);
+  stroke: var(--lot-edge-2);
+}
+.cell:is(.chain, .loose) .lot .kerb {
+  fill: var(--lot-edge-2);
+}
+.cell:is(.chain, .loose) .lot .kerb.dark {
+  fill: color-mix(in srgb, var(--lot-edge-2) 70%, var(--shade));
+}
+.cell .label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font: 600 clamp(6.5px, 1.2cqi, 11px) / 1 var(--display);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cell:is(.chain, .loose, .mine) .label {
+  visibility: hidden;
+}
+.cell.last .lot .top {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.cell:focus-visible .lot .top {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+/* Your tiles on the board, the selected one. Their names float above the buildings (in front of a tower too). */
+.cell.mine .lot .top {
+  fill: color-mix(in srgb, var(--accent) 26%, var(--lot));
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.cell.mine .lot .kerb {
+  fill: var(--accent-2);
+}
+.cell.mine:not(:disabled) {
+  cursor: pointer;
+}
+.cell.mine:not(:disabled) .lot {
+  animation: beckon 2s ease-in-out infinite;
+}
+.cell.mine:not(:disabled):hover .lot .top {
+  fill: color-mix(in srgb, var(--accent) 48%, var(--lot));
+}
+.cell.mine:is(.k-blocked, .k-dead) .lot .top {
+  fill: var(--lot);
+  stroke: var(--line-2);
+}
+.cell.mine:is(.k-blocked, .k-dead) .lot {
+  animation: none;
+}
+@keyframes beckon {
+  50% {
+    filter: drop-shadow(0 0 3px var(--accent));
+  }
+}
+.cell.selected .lot {
+  animation: none;
+  filter: drop-shadow(0 0 4px var(--accent));
+}
+.cell.selected .lot .top {
+  fill: color-mix(in srgb, var(--accent) 60%, var(--lot));
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.tags {
+  z-index: 6;
+}
+.tag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0.22em 0.42em;
+  border-radius: var(--r-xs);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  font: 700 clamp(7px, 1.2cqi, 11.5px) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tag.live {
+  animation: tag-bob 2s ease-in-out infinite;
+}
+.tag:is(.k-blocked, .k-dead) {
+  background: var(--panel-3);
+  color: var(--muted);
+  box-shadow: 0 0 0 1px var(--line-2);
+  animation: none;
+}
+.tag.k-dead {
+  color: var(--bad);
+  text-decoration: line-through;
+}
+.tag.selected {
+  visibility: hidden;
+}
+@keyframes tag-bob {
+  50% {
+    transform: translate(-50%, -60%);
+  }
+}
+
+/* The city: a building per plot (SVG from buildings.ts; its drawing ends at the plot's front corner and rises above it,
+   over the plots behind). Also the buildings in the interface (.bld-icon). */
+.spot {
+  position: absolute;
+  pointer-events: none;
+}
+.spot.loose {
+  --c: var(--stone);
+}
+.bld,
+.bld-ghost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bld svg,
+.bld-ghost svg,
+.bld-icon svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.bld svg,
+.bld-ghost svg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}
+/* Outlines in a deep shade of the building's own colour instead of ink. */
+:is(.bld, .bld-ghost, .bld-icon) :is(.f, .s, .t, .r, .aw, .awc, .star, .flag, .tip) {
+  stroke: color-mix(in srgb, var(--c) 38%, var(--b-line));
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+:is(.bld, .bld-ghost, .bld-icon) .f {
+  fill: color-mix(in srgb, var(--c) var(--facade), var(--shade));
+}
+:is(.bld, .bld-ghost, .bld-icon) .s {
+  fill: color-mix(in srgb, var(--c) 60%, var(--shade));
+}
+:is(.bld, .bld-ghost, .bld-icon) .t {
+  fill: color-mix(in srgb, var(--c) 55%, white);
+}
+:is(.bld, .bld-ghost, .bld-icon) .r {
+  fill: color-mix(in srgb, var(--c) 48%, var(--shade));
+}
+:is(.bld, .bld-ghost, .bld-icon) .w {
+  fill: var(--win);
+}
+:is(.bld, .bld-ghost, .bld-icon) .w2 {
+  fill: var(--win-2);
+}
+:is(.bld, .bld-ghost, .bld-icon) .w.dim {
+  fill: color-mix(in srgb, var(--win) 80%, var(--shade));
+}
+:is(.bld, .bld-ghost, .bld-icon) .w2.dim {
+  fill: color-mix(in srgb, var(--win-2) 80%, var(--shade));
+}
+:is(.bld, .bld-ghost, .bld-icon) .hl {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.28;
+}
+:is(.bld, .bld-ghost, .bld-icon) .d {
+  fill: color-mix(in srgb, var(--c) 30%, var(--shade));
+}
+:is(.bld, .bld-ghost, .bld-icon) .aw {
+  fill: #f7f8fa;
+}
+:is(.bld, .bld-ghost, .bld-icon) .awc {
+  fill: color-mix(in srgb, var(--c) 82%, var(--shade));
+}
+:is(.bld, .bld-ghost, .bld-icon) .sh {
+  fill: var(--b-shadow);
+}
+:is(.bld, .bld-ghost, .bld-icon) .pole {
+  stroke: color-mix(in srgb, var(--b-line) 70%, transparent);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+:is(.bld, .bld-ghost, .bld-icon) .tip {
+  fill: #ff5a5a;
+  stroke-width: 0.8;
+}
+:is(.bld, .bld-ghost, .bld-icon) .flag {
+  fill: color-mix(in srgb, var(--c) 65%, white);
+}
+:is(.bld, .bld-ghost, .bld-icon) .flag.gold {
+  fill: var(--accent);
+}
+:is(.bld, .bld-icon) .flag {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: wave 1.6s ease-in-out infinite alternate;
+}
+:is(.bld, .bld-icon) .tip {
+  animation: blink 2s steps(1) infinite;
+}
+@keyframes wave {
+  from {
+    transform: scaleX(0.86) skewY(-6deg);
+  }
+  to {
+    transform: scaleX(1) skewY(5deg);
+  }
+}
+@keyframes blink {
+  50% {
+    fill: #7a2a2a;
+  }
+}
+:is(.bld, .bld-ghost, .bld-icon) .star {
+  fill: var(--accent);
+}
+.bld-icon {
+  display: block;
+  flex: none;
+}
+.bld-icon.loose,
+.bld-ghost.loose {
+  --c: var(--stone);
+}
+.bld-ghost.new {
+  --c: var(--accent);
+}
+
+/* The letter is painted on the lit wall, which runs down to the right at the isometric angle (atan ½); a building in
+   front covers it, like the wall it's on. */
+.spot .mark,
+.bld-ghost .mark {
+  position: absolute;
+  left: var(--mx, 50%);
+  bottom: var(--my, 30%);
+  transform: translate(-50%, 50%) skewY(26.57deg);
+  color: #fff;
+  font: 800 clamp(8px, 1.7cqi, 15px) / 1 var(--display);
+  text-shadow:
+    0 0 1px color-mix(in srgb, var(--c) 30%, black),
+    0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+/* The headquarters' badge stays in sight above all buildings. */
+.spot .badge {
+  position: absolute;
+  z-index: 5;
+  left: 56%;
+  bottom: calc(var(--bh, 100%) - 12%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: clamp(16px, 2.5cqi, 22px);
+  height: clamp(14px, 2.2cqi, 19px);
+  padding: 0 clamp(3px, 0.55cqi, 5px);
+  border-radius: var(--r-xs);
+  background: var(--hud);
+  color: #fff;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 2px 4px rgba(0, 0, 0, 0.3);
+  font: 700 clamp(9px, 1.4cqi, 12px) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.spot .badge.safe {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.spot .badge .icon {
+  stroke-width: 2.6;
+}
+
+/* The selected tile: a see-through preview of the building it would become. */
+.bld-ghost {
+  opacity: 0.7;
+  animation: ghost 1.4s ease-in-out infinite;
+}
+.bld-ghost svg :is(.f, .s, .t, .r, .awc, .aw) {
+  stroke-dasharray: 3 2.2;
+}
+@keyframes ghost {
+  50% {
+    transform: translateY(-4%);
+    opacity: 0.9;
+  }
+}
+
+/* A new building rises out of its plot; a taken-over one flashes into its new colours; one that may rise higher now
+   (the plots behind it got built on) grows to its new height. */
+.spot.grow .bld svg {
+  transform-origin: 50% var(--gy, 92%);
+  animation: grow 0.7s var(--spring) both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes grow {
+  from {
+    transform: scaleY(var(--from, 0.7));
+  }
+}
+.spot.pop .bld svg {
+  transform-origin: 50% var(--gy, 92%);
+  animation: rise 0.6s var(--spring) both;
+  animation-delay: var(--delay, 0ms);
+}
+.spot.pop :is(.mark, .badge) {
+  animation: appear 0.25s ease both;
+  animation-delay: calc(var(--delay, 0ms) + 300ms);
+}
+.spot.wash .bld svg {
+  transform-origin: 50% var(--gy, 92%);
+  animation: recolor 0.65s ease both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes rise {
+  from {
+    transform: scale(0.6, 0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@keyframes recolor {
+  0% {
+    transform: scale(0.94, 0.8);
+    filter: brightness(1.8) saturate(0.2);
+  }
+  55% {
+    transform: scale(1.02, 1.05);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ─── The board from above ────────────────────────────────────────────────── */
+
+/* The switch in the board's top right corner (V on a keyboard). */
+.view-toggle {
+  position: absolute;
+  z-index: 7;
+  top: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.view-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+.view-btn + .view-btn {
+  border-top: 1px solid var(--line);
+}
+.view-btn:hover {
+  color: var(--ink);
+  background: var(--panel-2);
+}
+.view-btn[aria-pressed='true'] {
+  color: var(--inv-ink);
+  background: var(--inv);
+}
+.view-btn:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 520px) {
+  .view-btn {
+    width: 28px;
+    height: 26px;
+  }
+}
+
+/* The ground (and the slab under it) turns from the diamond into the flat grid; the city sinks away. Strokes keep their
+   width whatever the turn does to them. */
+.board :is(.ground, .slab, .slab-glow) {
+  transform-origin: 0 0;
+  transition: transform 0.5s var(--ease);
+}
+.board.flat :is(.ground, .slab, .slab-glow) {
+  transform: var(--flat);
+}
+.cell .lot polygon,
+.slab polygon,
+.slab-glow polygon {
+  vector-effect: non-scaling-stroke;
+}
+.slab .side,
+.cell .lot .kerb {
+  transition: opacity 0.3s ease;
+}
+.board.flat :is(.slab .side, .cell .lot .kerb) {
+  opacity: 0;
+}
+.city,
+.tags {
+  transition:
+    opacity 0.3s var(--ease) 0.2s,
+    transform 0.4s var(--ease) 0.2s,
+    visibility 0s;
+}
+.board.flat :is(.city, .tags) {
+  opacity: 0;
+  transform: translateY(4%);
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    transform 0.3s ease,
+    visibility 0s 0.3s;
+}
+.board.flat .axis {
+  left: var(--fx);
+  top: var(--fy);
+}
+/* While turning, the names on the plots wait (they would turn along). */
+.cell .label {
+  transition: opacity 0.15s ease;
+}
+.board.morph .cell .label {
+  opacity: 0;
+  transition: none;
+}
+
+/* From above a company's plots are its colour with its letter, the headquarters with its size; a loose building is a
+   grey plot; your tiles show their names; the selected one the colour it would get. */
+.board.flat .cell .label {
+  transform: var(--unflat) translate(-50%, -50%);
+}
+.board.flat .cell:is(.chain, .mine) .label {
+  visibility: visible;
+}
+.board.flat .cell.chain .lot .top {
+  fill: var(--c);
+  stroke: color-mix(in srgb, var(--c) 55%, var(--b-line));
+}
+.board.flat .cell.loose .lot .top {
+  fill: var(--stone);
+  stroke: color-mix(in srgb, var(--stone) 70%, var(--b-line));
+}
+.board.flat .cell.chain .label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.12em;
+  color: #fff;
+  font-weight: 800;
+  font-size: clamp(8px, 1.5cqi, 14px);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.board.flat .cell.chain .label small {
+  font-size: 0.72em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+.board.flat .cell.selected .lot .top {
+  fill: color-mix(in srgb, var(--pc, var(--accent)) 62%, var(--lot));
+}
+.board.flat .cell.mine .label {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.board.flat .cell.mine:is(.k-blocked, .k-dead) .label {
+  color: var(--muted);
+}
+.board.flat .cell.mine.k-dead .label {
+  color: var(--bad);
+  text-decoration: line-through;
+}
+.board.flat .cell.last .lot .top {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+/* A plot that just changed lights up. */
+.board.flat .cell.flash .lot {
+  animation: plot-flash 0.7s ease both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes plot-flash {
+  from {
+    filter: brightness(1.7) saturate(0.4);
+  }
+}
+
+/* ─── Your tiles, in a tray ───────────────────────────────────────────────── */
+
+.hand {
+  --fill: var(--bg-2);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(6px, 1.4vw, 10px);
+  max-width: 580px;
+  width: 100%;
+  margin: 0 auto;
+  padding: clamp(6px, 1.6vw, 10px);
+  box-shadow: inset 0 1px 3px rgba(16, 24, 40, 0.08);
+}
+.game-screen.waiting .hand .tile:not(.empty) {
+  filter: saturate(0.5);
+  opacity: 0.85;
+}
+.tile.drawn {
+  animation: drop-in 0.55s var(--spring) both;
+  animation-delay: calc(var(--delay, 0ms) + 250ms);
+}
+.game-screen .hand.hop .tile.can {
+  animation: hop 0.5s var(--spring) both;
+  animation-delay: calc(var(--delay, 0ms) + var(--i, 0) * 70ms + 350ms);
+}
+@keyframes drop-in {
+  from {
+    transform: translateY(-28px) scale(0.92);
+    opacity: 0;
+  }
+}
+@keyframes hop {
+  40% {
+    transform: translateY(-8px);
+  }
+}
+.tile {
+  position: relative;
+  aspect-ratio: 1 / 1.05;
+  border-radius: var(--r);
+  border: 1px solid var(--line-2);
+  background: var(--tile);
+  box-shadow:
+    0 1px 0 var(--tile-edge),
+    var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  color: var(--tile-ink);
+  transition:
+    transform 0.2s var(--ease),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+.tile .t-label {
+  font: 700 clamp(17px, 4.6vw, 26px) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.tile .t-kind {
+  display: inline-flex;
+  align-items: center;
+  min-height: 17px;
+  font: 600 clamp(8.5px, 2vw, 10px) / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 3px 6px;
+  border-radius: var(--r-xs);
+  background: var(--panel-3);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tile.k-found .t-kind {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.tile.k-merge .t-kind {
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  color: var(--bad);
+}
+.tile.k-grow .t-kind {
+  padding: 0;
+  background: none;
+}
+.tile.can {
+  cursor: pointer;
+}
+.tile.can:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--line-2) 50%, var(--muted));
+  box-shadow:
+    0 1px 0 var(--tile-edge),
+    var(--shadow);
+}
+.tile.selected {
+  transform: translateY(-6px);
+  border-color: var(--ink);
+  box-shadow:
+    0 0 0 3px var(--accent),
+    var(--shadow-lg);
+}
+.tile:disabled {
+  cursor: default;
+}
+.tile.k-blocked,
+.tile.k-dead {
+  opacity: 0.5;
+}
+.tile.k-dead .t-label {
+  text-decoration: line-through;
+  text-decoration-color: var(--bad);
+  text-decoration-thickness: 2px;
+}
+.tile.empty {
+  background: transparent;
+  border: 1px dashed var(--line-2);
+  box-shadow: none;
+}
+.mini-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 6px;
+  border-radius: var(--r-xs);
+  background: var(--c);
+  color: #fff;
+}
+.mini-tag i {
+  font-style: normal;
+}
+
+/* ─── Your desk: your tiles and your shares ───────────────────────────────── */
+
+/* Under the board; when the column is wide enough your shares stand beside your tiles, else under them (on phones
+   what to do now comes in between, game.ts). */
+.play {
+  container: play / inline-size;
+}
+.desk {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@container play (min-width: 800px) {
+  .desk {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .desk > .rack {
+    flex: 0 1 580px;
+    min-width: 420px;
+    margin: 0;
+  }
+  .desk > .folio-host {
+    flex: 1 1 420px;
+    min-width: 250px;
+    max-width: 460px;
+    margin: 0;
+  }
+}
+.folio-host {
+  container: folio / inline-size;
+  max-width: 580px;
+  width: 100%;
+  margin: 0 auto;
+}
+.rack {
+  max-width: 580px;
+  width: 100%;
+  margin: 0 auto;
+}
+.fo-head,
+.rack-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 2px 8px;
+}
+.fo-head h3,
+.rack-head h3 {
+  margin: 0;
+  color: var(--muted);
+  font: 600 10.5px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.fo-worth {
+  color: var(--ink-2);
+  font: 700 13px/1 var(--display);
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+}
+/* On phones the head over your tiles is as tall as the confirm button that comes into it when you pick a tile, so your
+   tiles stay put; on wide screens what to do now stands beside the board and the head is just a title. */
+.rack-head {
+  align-items: center;
+  min-height: 44px;
+}
+.rack-go {
+  gap: 6px;
+  padding: 0 14px 0 11px;
+  animation: rise-in 0.25s var(--ease) both;
+}
+@media (min-width: 1000px) {
+  .rack-head {
+    align-items: baseline;
+    min-height: 0;
+  }
+  .rack-go {
+    display: none;
+  }
+}
+/* One line per company, the columns lined up: the company, how many, whether you'd get a bonus now, the value. */
+.fo-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr) auto auto auto);
+  gap: 5px 8px;
+}
+/* A share certificate, tinted in the company's colour. */
+.fo-item {
+  grid-column: span 4;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 9px;
+  border-radius: var(--r-sm);
+  border: 1px solid color-mix(in srgb, var(--c) 34%, var(--line));
+  background: color-mix(in srgb, var(--c) 8%, var(--panel));
+  box-shadow: var(--shadow-sm);
+}
+.fo-co {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font: 600 13px/1.2 var(--display);
+  white-space: nowrap;
+}
+.fo-co span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fo-co i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--r-xs);
+  background: var(--c);
+  color: #fff;
+  font: 800 10.5px/1 var(--display);
+  font-style: normal;
+}
+.fo-n {
+  min-width: 2ch;
+  color: color-mix(in srgb, var(--c) 62%, var(--ink));
+  font: 800 19px/1 var(--display);
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.fo-rank {
+  justify-self: start;
+  padding: 3px 6px;
+  border-radius: var(--r-xs);
+  color: var(--muted);
+  font: 700 9.5px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.fo-rank:is(.first, .firstTie) {
+  background: var(--c);
+  color: #fff;
+}
+.fo-rank:is(.second, .secondTie) {
+  box-shadow: inset 0 0 0 1px var(--c);
+  color: color-mix(in srgb, var(--c) 70%, var(--ink));
+}
+/* In two columns the short label ("1e", "=2e"); in one the full one. */
+.fo-rank .long {
+  display: none;
+}
+.fo-rank .short {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+}
+.fo-value {
+  color: var(--ink-2);
+  font: 600 12.5px/1 var(--display);
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+/* Two columns of lines where there's room, so a few companies stay as low as your tiles; the value of each line only
+   where that fits too (the total stays at the top). */
+@container folio (max-width: 559px) {
+  .fo-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr) auto auto);
+  }
+  .fo-item {
+    grid-column: span 3;
+  }
+  .fo-value {
+    display: none;
+  }
+}
+@container folio (max-width: 399px) {
+  .fo-list {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+  .fo-item {
+    grid-column: span 4;
+  }
+  .fo-value {
+    display: block;
+  }
+  .fo-rank .long {
+    display: inline;
+  }
+  .fo-rank .short {
+    display: none;
+  }
+}
+@container folio (max-width: 299px) {
+  .fo-list {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .fo-item {
+    grid-column: span 3;
+  }
+  .fo-value {
+    display: none;
+  }
+}
+/* Kept shares of a company that was taken over: worth nothing until it comes back. */
+.fo-item.off {
+  opacity: 0.6;
+  filter: saturate(0.4);
+}
+/* Just bought, sold, swapped: the line flashes and its count pops. */
+.fo-item.bump {
+  animation: fo-bump 1.3s ease-out backwards;
+  animation-delay: var(--delay, 0ms);
+}
+.fo-item.bump .fo-n {
+  animation: fo-pop 0.6s var(--spring) backwards;
+  animation-delay: calc(var(--delay, 0ms) + 120ms);
+}
+@keyframes fo-bump {
+  from {
+    background: color-mix(in srgb, var(--c) 30%, var(--panel));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent);
+  }
+}
+@keyframes fo-pop {
+  from {
+    transform: scale(1.6);
+  }
+}
+.fo-empty {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ─── What to do now ──────────────────────────────────────────────────────── */
+
+.action-host {
+  max-width: 620px;
+  width: 100%;
+  margin: 0 auto;
+}
+.action {
+  position: relative;
+  padding: 16px 18px 18px;
+  animation: rise-in 0.35s var(--ease) both;
+}
+.action h3 {
+  margin: 0 0 4px;
+  font: 700 19px/1.2 var(--display);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+/* Your move: the amber corners breathe. */
+.action:is(.ph-place, .ph-found, .ph-buy, .ph-choose, .ph-dispose, .ph-survivor, .ph-order) {
+  animation:
+    rise-in 0.35s var(--ease) both,
+    corners 2.6s ease-in-out 0.4s infinite alternate;
+}
+/* Phones: what to do now docks at the bottom of the screen (game.ts placeAction), away while you're only waiting. It
+   slides up once the last move has landed; the page gets room for it at the end (--dock), so nothing on it moves. */
+.docking > .action-host {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  max-width: none;
+  max-height: calc(100dvh - var(--top-h) - env(safe-area-inset-top) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.docking > .action-host.quiet,
+.docking > .action-host:empty {
+  display: none;
+}
+/* Typing in the chat: the keyboard needs the space. */
+.docking:has(.side :is(input, textarea):focus) > .action-host {
+  visibility: hidden;
+}
+.docking > .action-host > .action {
+  border-radius: 14px 14px 0 0;
+  border-bottom-width: 0;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  box-shadow: 0 -16px 36px -20px rgba(8, 12, 20, 0.5);
+}
+.docking > .action-host.arrive > .action {
+  animation: dock-in 0.4s var(--ease) var(--delay, 0ms) both;
+}
+.docking > .action-host.arrive > .action:is(.ph-place, .ph-buy, .ph-dispose) {
+  animation:
+    dock-in 0.4s var(--ease) var(--delay, 0ms) both,
+    corners 2.6s ease-in-out calc(var(--delay, 0ms) + 0.5s) infinite alternate;
+}
+.docking .game-grid {
+  padding-bottom: var(--dock, 0px);
+}
+/* The dock has the confirm button, so the head over your tiles is just a title. */
+.docking .rack-head {
+  align-items: baseline;
+  min-height: 0;
+}
+.docking .rack-go {
+  display: none;
+}
+.docking > .action-host .action h3 {
+  font-size: 17px;
+}
+.docking > .action-host .hint,
+.docking > .action-host .preview-text {
+  margin: 2px 0 10px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.docking > .action-host .buy-row {
+  padding: 6px 0;
+}
+.docking > .action-host .sum {
+  margin: 8px 0 2px;
+  font-size: 14px;
+}
+@keyframes dock-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+/* The same panel drawn again (a tile picked, a share added): no second entrance (game.ts renderAction). */
+.action-host.settled > .action {
+  animation: none;
+}
+.action-host.settled > .action:is(.ph-place, .ph-found, .ph-buy, .ph-choose, .ph-dispose, .ph-survivor, .ph-order) {
+  animation: corners 2.6s ease-in-out infinite alternate;
+}
+.preview-text {
+  font-size: 15px;
+  color: var(--ink-2);
+  margin: 6px 0 14px;
+  line-height: 1.5;
+}
+.pulse {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-right: 4px;
+  animation: ping 1.6s ease-out infinite;
+}
+@keyframes ping {
+  0% {
+    box-shadow: 0 0 0 0 rgba(240, 162, 12, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 9px rgba(240, 162, 12, 0);
+  }
+}
+.end-box {
+  --fill: var(--panel-2);
+  margin-top: 14px;
+  padding: 12px 14px;
+  box-shadow: none;
+}
+.end-box p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+.end-box .switch {
+  margin: 0;
+}
+.chain-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.chain-card {
+  --corner: var(--c);
+  --reach: 26px;
+  --tint: radial-gradient(130% 90% at 50% 0, color-mix(in srgb, var(--c) 12%, transparent), transparent 60%);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  padding: 12px 8px;
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+/* Pointing at a company: its corner lines run on until they meet. */
+.chain-card:hover:not(:disabled) {
+  --reach: 100%;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+.chain-card:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+.chain-card:disabled {
+  opacity: 0.55;
+}
+.cc-pic {
+  position: relative;
+  width: 60px;
+  margin: 0 0 4px;
+}
+.cc-letter {
+  position: absolute;
+  right: -6px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-xs);
+  background: var(--c);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--panel);
+  font: 800 11px/1 var(--display);
+}
+.cc-name {
+  font: 700 15px/1.15 var(--display);
+}
+.cc-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.cc-own {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font: 600 10.5px/1 var(--display);
+  background: var(--inv);
+  color: var(--inv-ink);
+  border-radius: var(--r-xs);
+  padding: 3px 6px;
+}
+/* What tapping the card does ("Found it", "Choose"): the cards read as buttons, not as a list of companies. */
+.cc-go {
+  align-self: stretch;
+  margin-top: auto; /* on one line in a row of cards, whatever the building's height */
+  padding: 7px 8px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
+  font: 600 11.5px/1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.chain-card:hover:not(:disabled) .cc-go {
+  background: color-mix(in srgb, var(--c) 30%, transparent);
+  box-shadow: inset 0 0 0 1px var(--c);
+}
+
+/* Choosing a company (found, survivor, order): the game stops and asks. The panel comes over the board (game.ts),
+   under the top bar, so whose turn it is stays in view; on a phone it's a sheet from the bottom. */
+.chooser {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--top, 0px) + 20px) 16px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  backdrop-filter: blur(3px) saturate(0.8);
+  -webkit-backdrop-filter: blur(3px) saturate(0.8);
+  animation: fade-in 0.3s ease var(--delay, 0ms) both;
+}
+.chooser .action {
+  width: min(660px, 100%);
+  padding: 22px;
+  box-shadow: var(--shadow-lg);
+  animation:
+    chooser-in 0.45s var(--ease) var(--delay, 0ms) both,
+    corners 2.6s ease-in-out calc(var(--delay, 0ms) + 0.5s) infinite alternate;
+}
+.chooser .action h3 {
+  font-size: 23px;
+}
+.chooser .chain-cards {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.chooser .chain-card {
+  animation: rise-in 0.35s var(--ease) calc(var(--delay, 0ms) + 140ms + var(--n, 0) * 45ms) both;
+}
+/* Redrawn while it's open (e.g. busy after a tap): no second entrance. */
+.chooser.settled,
+.chooser.settled .chain-card {
+  animation: none;
+}
+.chooser.settled .action {
+  animation: corners 2.6s ease-in-out infinite alternate;
+}
+@keyframes chooser-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+}
+@media (max-width: 640px) {
+  .chooser {
+    place-items: end stretch;
+    padding: calc(var(--top, 0px) + 12px) 0 0;
+  }
+  .chooser .action {
+    width: 100%;
+    border-radius: 14px 14px 0 0;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+    animation-name: sheet-in, corners;
+  }
+  .chooser .action h3 {
+    font-size: 21px;
+  }
+  .chooser .chain-cards {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .chooser .chain-card {
+    padding: 10px 8px;
+  }
+  .chooser .cc-pic {
+    width: 46px;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.st-label {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+}
+.st-label small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.st-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  padding: 2px;
+  color: var(--ink);
+}
+.st-ctl .icon-btn {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+}
+.st-ctl .icon-btn:hover:not(:disabled) {
+  background: var(--panel);
+}
+.st-ctl output,
+.stepper.static output {
+  min-width: 28px;
+  text-align: center;
+  font: 700 18px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.bonus-list {
+  margin: 8px 0;
+  padding: 10px 14px;
+  list-style: none;
+  border-radius: var(--r);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.sum {
+  color: var(--ink-2);
+  font-weight: 600;
+  margin: 12px 0 4px;
+}
+.buy-list {
+  display: flex;
+  flex-direction: column;
+}
+.buy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'name price ctl' 'bank bank ctl';
+  align-items: center;
+  column-gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.buy-row .chain-tag {
+  grid-area: name;
+}
+.br-price {
+  grid-area: price;
+  font: 700 16px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.br-bank {
+  grid-area: bank;
+  color: var(--muted);
+  font-size: 12px;
+}
+.buy-row .st-ctl {
+  grid-area: ctl;
+}
+
+/* The end: a podium. */
+.standings {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.standings li {
+  display: grid;
+  grid-template-columns: 30px auto 1fr auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  animation: rise-in 0.45s var(--ease) backwards;
+}
+.standings li:nth-child(1) {
+  animation-delay: 0.5s;
+}
+.standings li:nth-child(2) {
+  animation-delay: 0.35s;
+}
+.standings li:nth-child(3) {
+  animation-delay: 0.2s;
+}
+.standings li.p1 {
+  background: var(--inv);
+  color: var(--inv-ink);
+  border-color: var(--inv);
+  font-weight: 700;
+  padding: 14px;
+  box-shadow: var(--shadow);
+}
+.standings li.me {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.medal {
+  font: 700 16px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.standings li.p1 .medal {
+  color: var(--accent);
+}
+.st-cash {
+  font: 700 19px/1 var(--display);
+}
+
+/* ─── "Since your last visit" ─────────────────────────────────────────────── */
+
+.since {
+  max-width: 620px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 16px 14px;
+  animation: rise-in 0.35s var(--ease) both;
+}
+.since h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -16px 10px;
+  padding: 11px 16px;
+  background: var(--hline) 0 100% / 100% 1px no-repeat;
+  font: 700 15px/1.2 var(--display);
+}
+.since ul {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+.since li {
+  margin: 3px 0;
+}
+
+/* ─── Big moments: your turn, a merger, a new company ─────────────────────── */
+
+/* A band sweeps across the screen, the title on it, like a broadcast. */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  overflow: hidden;
+}
+.splash::before,
+.splash::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+}
+.splash::before {
+  height: clamp(150px, 26vh, 230px);
+  translate: 0 -50%;
+  background: linear-gradient(90deg, transparent, rgba(9, 12, 17, 0.9) 14%, rgba(9, 12, 17, 0.9) 86%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: band 1.9s var(--ease) both;
+}
+.splash::after {
+  height: 2px;
+  translate: 0 calc(clamp(150px, 26vh, 230px) / 2);
+  background: linear-gradient(90deg, transparent, var(--accent) 20%, var(--accent) 80%, transparent);
+  transform-origin: 0 50%;
+  animation: band-line 1.9s var(--ease) both;
+}
+.splash.merge::after {
+  background: linear-gradient(90deg, transparent, #ff6b6b 20%, #ff6b6b 80%, transparent);
+}
+.splash-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px;
+  text-align: center;
+  animation: splash 1.9s var(--ease) both;
+}
+.splash-title {
+  font: 800 clamp(34px, 8.5vw, 68px) / 1 var(--display);
+  color: #fff;
+  text-transform: uppercase;
+  font-stretch: 110%;
+  letter-spacing: 0.01em;
+}
+.splash.gold .splash-title {
+  color: var(--accent);
+}
+.splash.merge .splash-title {
+  color: #ff7b7b;
+}
+.splash-sub {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 10px 14px;
+  padding: 8px 14px;
+  border-radius: var(--r);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 600 15px/1.2 var(--display);
+}
+.splash-sub .bld-icon {
+  width: 42px;
+  margin-top: -24px;
+}
+@keyframes band {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
+  14% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  84% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+@keyframes band-line {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  30% {
+    transform: scaleX(1);
+  }
+  84% {
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes splash {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  16% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  84% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* ─── Effects (fx.ts): flying tiles, coins, money, confetti ────────────────── */
+
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  overflow: hidden;
+}
+.fly-tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 18%;
+  border: 1px solid var(--line-2);
+  background: var(--tile);
+  box-shadow: var(--shadow-lg);
+  color: var(--tile-ink);
+  font-family: var(--display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  will-change: transform;
+}
+.land-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 12px rgba(240, 162, 12, 0.5);
+}
+.dust {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--lot-2);
+  box-shadow: 0 0 0 1px var(--lot-edge-2);
+}
+.float-at {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font: 700 15px/1 var(--display);
+  white-space: nowrap;
+}
+.float-at.gain .money {
+  color: var(--good);
+}
+.float-at.loss .money {
+  color: var(--bad);
+}
+.float-at .share-chip {
+  font-size: 12px;
+  padding: 1px 6px 1px 1px;
+}
+.float-at .share-chip i {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+.fx-coin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffd877, var(--accent) 60%, var(--accent-2));
+  box-shadow:
+    inset 0 0 0 1.5px var(--accent-2),
+    0 2px 4px rgba(0, 0, 0, 0.3);
+  will-change: transform;
+}
+.confetti {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 12px;
+  border-radius: 1px;
+}
+
+/* ─── Another player's trade (trade.ts): an order ticket out of the top bar ─── */
+
+/* The slot hides the ticket while it's still in the top bar; its padding leaves room for the shadow. */
+.ticket-slot {
+  position: fixed;
+  z-index: 92;
+  padding: 0 24px 40px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ticket {
+  --corner: rgba(255, 255, 255, 0.5);
+  --fill: var(--hud);
+  --rim: rgba(255, 255, 255, 0.1);
+  width: min(340px, calc(100vw - 24px));
+  padding: 10px 14px 12px;
+  color: var(--hud-ink);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.tk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 9px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16) 20%, rgba(255, 255, 255, 0.16) 80%, transparent) 0 100% / 100% 1px no-repeat;
+}
+.tk-head .portrait {
+  width: 22px;
+  border-radius: var(--r-sm);
+}
+.tk-head b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 12px/1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+/* "Order filled", with a green light like a terminal. */
+.tk-head small {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--hud-muted);
+  font: 600 10px/1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tk-head small::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2bbf6a;
+  box-shadow: 0 0 6px rgba(43, 191, 106, 0.7);
+}
+.tk-rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  column-gap: 12px;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+}
+.tk-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 7px 0;
+}
+.tk-row + .tk-row {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08) 15%, rgba(255, 255, 255, 0.08) 85%, transparent) 0 0 / 100% 1px no-repeat;
+}
+.tk-side {
+  color: var(--hud-muted);
+  font: 700 10px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.tk-row.buy .tk-side {
+  color: #2bbf6a;
+}
+.tk-row.sell .tk-side {
+  color: #f0575c;
+}
+/* The company, and under it how many at what price. */
+.tk-what {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tk-co {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font: 600 13.5px/1.2 var(--display);
+  white-space: nowrap;
+}
+.tk-co b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.tk-co i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--r-xs);
+  background: var(--c);
+  color: #fff;
+  font: 800 10.5px/1 var(--display);
+  font-style: normal;
+}
+.tk-arrow {
+  color: var(--hud-muted);
+  margin: 0 -2px;
+}
+.tk-qty {
+  padding-left: 25px;
+  color: var(--hud-muted);
+  font: 500 11.5px/1 var(--display);
+  font-stretch: 88%;
+  white-space: nowrap;
+}
+/* Share certificates: filled are theirs now, hollow were sold, dimmed are kept. */
+.tk-stack {
+  display: flex;
+  justify-content: flex-end;
+}
+.tk-chip {
+  width: 9px;
+  height: 13px;
+  border-radius: 1.5px;
+  background: var(--c);
+  box-shadow:
+    0 0 0 1px var(--hud),
+    inset 0 2px 0 rgba(255, 255, 255, 0.28);
+}
+.tk-chip + .tk-chip {
+  margin-left: -2px;
+}
+.tk-row.sell .tk-chip {
+  background: var(--hud);
+  box-shadow:
+    0 0 0 1px var(--hud),
+    inset 0 0 0 1.5px var(--c);
+}
+.tk-row.keep .tk-chip {
+  opacity: 0.45;
+}
+.tk-amt {
+  text-align: right;
+  white-space: nowrap;
+  font: 700 13.5px/1 var(--display);
+  font-stretch: 88%;
+}
+/* The balance under a dashed line, like a receipt. */
+.tk-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 10px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 4px, transparent 4px 8px) 0 0 / 100% 1px no-repeat;
+}
+.tk-total span {
+  color: var(--hud-muted);
+  font: 600 10px/1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tk-net {
+  font: 800 18px/1 var(--display);
+  font-stretch: 88%;
+  letter-spacing: -0.01em;
+}
+.tk-net.up {
+  color: #2bbf6a;
+}
+.tk-net.down {
+  color: #f0575c;
+}
+
+/* ─── Portraits (portrait.ts) ─────────────────────────────────────────────── */
+
+.portrait {
+  display: inline-block;
+  position: relative;
+  flex: none;
+  width: 32px;
+  aspect-ratio: 1;
+  border-radius: 26%;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  background: var(--panel-3);
+}
+/* The head: the bust image, enlarged and shifted so the head fills the frame (portrait.ts), on a lit backdrop. */
+.portrait .face {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--back) 45%, #fff) 0 34%, var(--back) 72%);
+}
+.portrait .face img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  user-select: none;
+}
+.portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+.portrait.big {
+  width: clamp(92px, 19vw, 140px);
+  border-radius: 18%;
+  box-shadow:
+    0 0 0 3px var(--panel),
+    var(--shadow-lg);
+}
+.portrait.tiny {
+  width: 24px;
+}
+.pl-face {
+  width: 36px;
+}
+.st-face,
+.seat-face {
+  width: 30px;
+}
+.pod .avatar,
+.name-chip .avatar {
+  background: none;
+  border: 0;
+  position: relative;
+}
+:is(.pod .avatar, .name-chip .avatar, .tb-avatar) .portrait {
+  width: 100%;
+}
+.tb-avatar {
+  overflow: hidden;
+}
+.tb-avatar .portrait {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ─── Scenes (cinematic.ts, finale.ts): founded, merger, safe, end, opening ─── */
+
+.cine {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 92;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+.cine-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 8, 12, 0.72);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.cine-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: clamp(26px, 6vh, 56px);
+  background: #000;
+}
+.cine-bar.top {
+  top: 0;
+}
+.cine-bar.bottom {
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.5);
+  font: 600 11px/1 var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.cine-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.cine-band {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 1.4vh, 12px);
+  padding: clamp(14px, 2.8vh, 26px) 16px clamp(16px, 3vh, 28px);
+  color: var(--ink);
+  text-align: center;
+  /* A studio: graph paper, light in the middle, the company's colour as stage light and as a line along the top. */
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(ellipse 70% 90% at 50% 58%, var(--panel) 0%, var(--panel-2) 70%, var(--panel-3) 100%);
+  border-block: 1px solid var(--line);
+  box-shadow: 0 30px 80px -10px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+.cine-band::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--c) 25%, var(--c) 75%, transparent);
+}
+.cine-band > :not(.cine-glow) {
+  position: relative;
+}
+.cine-glow {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: min(900px, 120vw);
+  height: 70%;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 22%, transparent), transparent);
+  pointer-events: none;
+}
+.cine-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 clamp(12px, 2.2vw, 14px) / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: var(--muted);
+}
+.cine-title::before,
+.cine-title::after {
+  content: '';
+  width: 28px;
+  height: 1px;
+  background: var(--line-2);
+}
+.cine-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 800 clamp(30px, 7vw, 54px) / 1.05 var(--display);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.cine-name i {
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  width: 1.05em;
+  height: 1.05em;
+  border-radius: 0.16em;
+  background: var(--c);
+  color: #fff;
+  font-size: 0.7em;
+  letter-spacing: 0;
+}
+.cine-stage {
+  --stage: clamp(200px, 46vh, 430px);
+  position: relative;
+  width: min(720px, 100%);
+  height: var(--stage);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-right: clamp(40px, 15%, 130px);
+}
+.cine.merge .cine-stage {
+  gap: 6px;
+}
+.cine-bld {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+}
+.cine-bld .scn {
+  display: block;
+  height: calc(var(--stage) * var(--f, 1));
+  width: auto;
+  max-width: min(78vw, 560px);
+  overflow: visible;
+}
+.cine.merge .cine-bld.main .scn {
+  max-width: min(52vw, 400px);
+}
+.cine.merge .cine-bld.gone .scn {
+  max-width: min(32vw, 270px);
+}
+.cine-owner {
+  position: absolute;
+  z-index: 2;
+  right: clamp(0px, 2%, 24px);
+  bottom: -4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.investor {
+  display: block;
+  /* The bust is 4:5: never taller than about four fifths of the stage. */
+  width: min(clamp(140px, 34vw, 280px), calc(var(--stage, 400px) * 0.66));
+  filter: drop-shadow(-4px 8px 10px rgba(0, 0, 0, 0.22));
+}
+.investor img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  user-select: none;
+  /* The bust is cut off at the chest: let that edge fade into the stage. */
+  mask-image: linear-gradient(to bottom, #000 78%, transparent 99%);
+}
+.cine-owner small {
+  position: relative;
+  z-index: 1;
+  margin-top: -18px;
+  padding: 4px 8px;
+  border-radius: var(--r-xs);
+  background: var(--inv);
+  color: var(--inv-ink);
+  font: 600 10.5px/1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.cine-owner b {
+  position: relative;
+  margin-top: 4px;
+  max-width: 170px;
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow);
+  font: 700 15px/1.1 var(--display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cine-sub {
+  padding: 6px 14px;
+  border-radius: var(--r);
+  background: var(--panel);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  font: 600 clamp(14px, 3.4vw, 17px) / 1.3 var(--display);
+}
+
+/* Scene buildings (scenery.ts): fine outlines in a deep shade of the company colour, flat light and shade (--c). */
+.scn polygon {
+  stroke: color-mix(in srgb, var(--c) 30%, #0b0e16);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.scn .d {
+  stroke-width: 0.5;
+}
+.scn .wall.f {
+  fill: color-mix(in srgb, var(--c) 86%, white);
+}
+.scn .wall.s,
+.scn .wall.b {
+  fill: color-mix(in srgb, var(--c) 64%, #101521);
+}
+.scn .wall.t {
+  fill: color-mix(in srgb, var(--c) 52%, white);
+}
+.scn .base.f {
+  fill: color-mix(in srgb, var(--c) 60%, #101521);
+}
+.scn .base.s {
+  fill: color-mix(in srgb, var(--c) 44%, #101521);
+}
+.scn .trim.f {
+  fill: color-mix(in srgb, var(--c) 58%, white);
+}
+.scn .trim.s {
+  fill: color-mix(in srgb, var(--c) 78%, #101521);
+}
+.scn .trim.t {
+  fill: color-mix(in srgb, var(--c) 38%, white);
+}
+.scn .trim.b {
+  fill: color-mix(in srgb, var(--c) 50%, #101521);
+}
+.scn .glass.f {
+  fill: color-mix(in srgb, var(--c) 32%, #0e1420);
+}
+.scn .glass.s,
+.scn .glass.b,
+.scn .glass.t {
+  fill: color-mix(in srgb, var(--c) 22%, #090c14);
+}
+.scn .mullion.f {
+  fill: color-mix(in srgb, var(--c) 50%, white);
+}
+.scn .mullion.s {
+  fill: color-mix(in srgb, var(--c) 45%, #9aa2b8);
+}
+.scn .shine {
+  fill: rgba(255, 255, 255, 0.22);
+  stroke: none;
+}
+.scn .door.f {
+  fill: #1d2230;
+}
+.scn .door.s {
+  fill: #151924;
+}
+.scn .plate {
+  fill: #f7f8fa;
+}
+.scn .ink {
+  fill: #151922;
+}
+.scn .sign-letter {
+  fill: var(--c);
+  font-family: var(--display);
+  font-weight: 800;
+}
+.scn .awn.f,
+.scn .awn.t {
+  fill: var(--c);
+}
+.scn .awn.s,
+.scn .awn.b {
+  fill: color-mix(in srgb, var(--c) 45%, #101521);
+}
+.scn .stripe {
+  fill: #f7f8fa;
+}
+.scn .roof.f,
+.scn .metal.t {
+  fill: #b9bec9;
+}
+.scn .roof.s,
+.scn .roof.b {
+  fill: #8a91a1;
+}
+.scn .roof.t {
+  fill: #d6d9e0;
+}
+.scn .roofc.t {
+  fill: color-mix(in srgb, var(--c) 35%, #3b3f4c);
+}
+.scn .roofc.s,
+.scn .roofc.b,
+.scn .roofc.f {
+  fill: color-mix(in srgb, var(--c) 28%, #262a36);
+}
+.scn .dome.t {
+  fill: color-mix(in srgb, var(--c) 50%, white);
+}
+.scn .dome.s,
+.scn .dome.b {
+  fill: color-mix(in srgb, var(--c) 70%, #101521);
+}
+.scn .metal.f {
+  fill: #4a5064;
+}
+.scn .metal.s,
+.scn .metal.b {
+  fill: #343a4c;
+}
+.scn .lampglow {
+  fill: #ffe39a;
+}
+.scn .beacon {
+  fill: #ff5a5a;
+}
+.scn .walk.t {
+  fill: #e9ebef;
+}
+.scn .walk.f {
+  fill: #cdd1d8;
+}
+.scn .walk.s,
+.scn .walk.b {
+  fill: #b5bac3;
+}
+.cine-bonus {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.cine-bonus small {
+  font: 600 11px/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cine-bonus > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 4px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  font: 600 14px/1 var(--display);
+}
+.cine-bonus .money {
+  color: var(--good);
+  font-weight: 700;
+}
+
+/* Two or three companies taken over stand side by side; a takeover in a merger of three or four is a merger's size. */
+.cine-gone {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.cine.takeover .cine-stage {
+  gap: 6px;
+}
+.cine.takeover .cine-bld.main .scn {
+  max-width: min(52vw, 400px);
+}
+.cine.takeover .cine-bld.gone .scn {
+  max-width: min(32vw, 270px);
+}
+.cine.merge .cine-gone.many .cine-bld.gone .scn {
+  max-width: min(21vw, 180px);
+}
+/* Scenes without the investor on the right. */
+.cine:is(.takeover, .safe, .end) .cine-stage {
+  padding-right: 0;
+}
+.cine-stage.short {
+  --stage: clamp(140px, 26vh, 230px);
+  align-items: center;
+}
+/* A line in plain text: how the opening works, why the game ended, what may happen now. */
+.cine-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 560px;
+  color: var(--ink-2);
+  font: 500 clamp(13px, 3.2vw, 15px) / 1.35 var(--sans);
+}
+.cine-note .icon {
+  color: var(--accent-2);
+}
+.cine-name.plain {
+  font-size: clamp(26px, 6vw, 46px);
+}
+
+/* Safe: corner lines lock on to the building, then a seal on its front. */
+.cine-lock {
+  position: absolute;
+  inset: -6% -8% -3%;
+  pointer-events: none;
+}
+.cine-lock i {
+  position: absolute;
+  width: clamp(16px, 14%, 34px);
+  aspect-ratio: 1;
+  border: 0 solid color-mix(in srgb, var(--c) 70%, var(--ink));
+}
+.cine-lock .tl {
+  left: 0;
+  top: 0;
+  border-width: 2px 0 0 2px;
+}
+.cine-lock .tr {
+  right: 0;
+  top: 0;
+  border-width: 2px 2px 0 0;
+}
+.cine-lock .bl {
+  left: 0;
+  bottom: 0;
+  border-width: 0 0 2px 2px;
+}
+.cine-lock .br {
+  right: 0;
+  bottom: 0;
+  border-width: 0 2px 2px 0;
+}
+.cine-seal {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px 9px 11px;
+  border-radius: var(--r-sm);
+  background: var(--inv);
+  color: var(--inv-ink);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--c) 60%, transparent),
+    var(--shadow-lg);
+  font: 800 13px/1 var(--display);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The end within reach: a bell that swings, rings going out from it. */
+.cine-bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(120px, 30vw, 160px);
+  aspect-ratio: 1;
+  color: var(--accent-2);
+}
+.cine-bell .icon {
+  position: relative;
+  z-index: 1;
+  width: 62%;
+  height: 62%;
+  stroke-width: 1.5;
+  transform-origin: 50% 12%;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.22));
+}
+.cine-bell i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  opacity: 0;
+}
+
+/* The opening and the closing bell (finale.ts): the players side by side. */
+.cine-stage.fb-cols {
+  height: auto;
+  padding-right: 0;
+  width: min(840px, 100%);
+  align-items: flex-end;
+  gap: clamp(6px, 2.2vw, 20px);
+  margin-top: 4px;
+}
+.fb-col {
+  position: relative;
+  flex: 0 1 128px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  transition:
+    translate 0.5s var(--spring),
+    filter 0.5s var(--ease);
+}
+.fb-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+.fb-who b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 clamp(11.5px, 2.8vw, 14px) / 1.15 var(--display);
+  letter-spacing: -0.01em;
+}
+.portrait.fb-face {
+  width: clamp(34px, 9vw, 56px);
+}
+.fb-col.me .portrait {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.fb-cash {
+  font: 700 clamp(13px, 3.4vw, 19px) / 1 var(--display);
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.fb-place {
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  font: 800 11.5px/1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  visibility: hidden;
+}
+.fb-col:is(.lead, .placed) .fb-place {
+  visibility: visible;
+  background: var(--panel-3);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  animation: fb-pop 0.36s var(--spring) both;
+}
+.fb-col:is(.lead, .placed.p1) .fb-place {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+.fb-col:is(.lead, .won) {
+  translate: 0 -8px;
+}
+.fb-col.won .portrait {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 26px -2px var(--accent);
+}
+.fb-col.won .fb-cash {
+  color: var(--accent-2);
+}
+.fb-col.dim {
+  filter: saturate(0.5) opacity(0.65);
+}
+.fb-col.out .fb-who b {
+  color: var(--muted);
+}
+@keyframes fb-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* The opening: a tile per player, face down, turning over. */
+.op-tile {
+  position: relative;
+  width: clamp(42px, 11vw, 62px);
+  aspect-ratio: 1;
+  perspective: 500px;
+}
+.op-tile span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: var(--shadow);
+  transition: transform 0.55s var(--ease);
+}
+.op-tile .back {
+  background:
+    linear-gradient(135deg, transparent 46%, rgba(255, 255, 255, 0.08) 46% 54%, transparent 54%) 0 0 / 10px 10px,
+    var(--hud-2);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    var(--shadow);
+}
+.op-tile .face {
+  background: linear-gradient(var(--tile), var(--tile-2));
+  border: 1px solid var(--tile-edge);
+  color: var(--tile-ink);
+  font: 800 clamp(15px, 4vw, 21px) / 1 var(--display);
+  font-stretch: 88%;
+  transform: rotateY(180deg);
+}
+.op-tile.open .back {
+  transform: rotateY(-180deg);
+}
+.op-tile.open .face {
+  transform: none;
+}
+.fb-col.lead .op-tile .face {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--accent-wash),
+    var(--shadow-lg);
+}
+
+/* The closing bell: each column a bar, a block per company in its colour on top of the cash before. */
+.fb-now {
+  min-height: 34px;
+  display: grid;
+  place-items: center;
+}
+.fb-company {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink-2);
+  font: 600 clamp(13px, 3.2vw, 15px) / 1.2 var(--display);
+  white-space: nowrap;
+}
+.fb-company .chain-tag {
+  color: var(--ink);
+}
+.fb-company > span + span::before {
+  content: '·';
+  margin-right: 10px;
+  color: var(--muted);
+}
+.fb-company .icon {
+  color: var(--accent-2);
+}
+.fb-track {
+  position: relative;
+  width: 100%;
+  height: clamp(100px, 28vh, 250px);
+  display: flex;
+  justify-content: center;
+}
+.fb-bar {
+  position: relative;
+  width: min(60%, 56px);
+  height: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+  background: linear-gradient(var(--line-2), var(--line-2)) bottom / 100% 1px no-repeat;
+}
+.fb-block {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 0;
+  background: var(--c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: height 0.6s var(--ease);
+}
+.fb-block.base {
+  background: color-mix(in srgb, var(--ink) 16%, var(--panel-3));
+  box-shadow: none;
+}
+.fb-pill {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.fb-pill b {
+  color: var(--good);
+  font: 700 clamp(11px, 2.8vw, 13.5px) / 1 var(--display);
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+}
+.fb-pill small {
+  color: var(--muted);
+  font: 600 9.5px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@media (max-width: 520px) {
+  .fb-pill {
+    padding: 3px 5px;
+  }
+  .fb-pill small {
+    display: none;
+  }
+  .fb-company > span:last-child {
+    display: none;
+  }
+}
+
+/* ─── Side: the exchange, players, log, chat ──────────────────────────────── */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r);
+  background: color-mix(in srgb, var(--panel-3) 90%, transparent);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  position: sticky;
+  top: calc(var(--top-h) + 8px + env(safe-area-inset-top));
+  z-index: 4;
+}
+.tab {
+  flex: 1;
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  font: 600 13px/1 var(--display);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+.tab:hover:not(.on) {
+  color: var(--ink);
+}
+.tab.on {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.1),
+    0 0 0 1px var(--line);
+}
+.side-panel {
+  display: none;
+}
+.side[data-tab='companies'] .p-companies,
+.side[data-tab='players'] .p-players,
+.side[data-tab='log'] .p-log,
+.side[data-tab='chat'] .p-chat {
+  display: block;
+}
+.side-title {
+  display: none;
+  margin: 2px 2px 8px;
+  font: 600 11.5px/1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+@media (min-width: 1000px) {
+  .tabs {
+    position: static;
+  }
+  .tab.t-companies,
+  .tab.t-players {
+    display: none;
+  }
+  .side .p-companies,
+  .side .p-players {
+    display: block;
+  }
+  .side .p-players {
+    order: -1;
+  }
+  .side .p-companies {
+    order: -2;
+  }
+  .side:not([data-tab='chat']) .p-log {
+    display: block;
+  }
+  .side-title {
+    display: block;
+  }
+}
+
+/* The exchange: a row per company, its colour as a bar on the left. */
+.companies {
+  overflow: hidden;
+}
+.company {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px 10px 12px;
+  transition: background 0.2s;
+}
+/* Between the rows: a line that starts in the company's colour and fades into a hairline. */
+.company::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 30%, var(--line)) 22%, var(--line) 50%, transparent);
+}
+.company:first-child::before {
+  background: linear-gradient(90deg, var(--c), transparent 40%);
+  opacity: 0.8;
+}
+.company:hover {
+  background: var(--panel-2);
+}
+.company.bump {
+  animation: bump 1.3s ease-out backwards;
+  animation-delay: var(--delay, 0ms);
+}
+.company.bump .co-price {
+  animation: price-pop 0.9s var(--ease) backwards;
+  animation-delay: calc(var(--delay, 0ms) + 150ms);
+}
+@keyframes bump {
+  from {
+    background: color-mix(in srgb, var(--c) 16%, transparent);
+  }
+}
+@keyframes price-pop {
+  from {
+    color: var(--good);
+    transform: translateY(-3px);
+  }
+  60% {
+    color: var(--good);
+  }
+}
+.co-price {
+  transform-origin: 100% 50%;
+}
+.company.safe {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 9%, transparent), transparent 70%);
+}
+.co-pic {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  align-self: stretch;
+  min-height: 44px;
+  padding-bottom: 3px;
+  border-radius: var(--r);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 6%, var(--panel-2)), color-mix(in srgb, var(--c) 14%, var(--panel-2)));
+}
+.co-pic .bld-icon {
+  width: 38px;
+}
+.co-name {
+  font: 700 15px/1.2 var(--display);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.co-name .chain-tag i {
+  font-size: 10.5px;
+}
+/* The price class as signal bars: one to three. */
+.tier {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+}
+.tier span {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--ink-2);
+}
+.tier span:nth-child(1) {
+  height: 4px;
+}
+.tier span:nth-child(2) {
+  height: 7px;
+}
+.tier span:nth-child(3) {
+  height: 10px;
+}
+.tier .off {
+  background: var(--line-2);
+}
+.co-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.co-sub span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.co-lead {
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.co-nums {
+  text-align: right;
+}
+.co-price {
+  font: 700 18px/1.15 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.co-shares {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.co-mine {
+  display: inline-block;
+  margin-top: 4px;
+  font: 600 11px/1 var(--display);
+  padding: 3px 6px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  color: color-mix(in srgb, var(--c) 70%, var(--ink));
+}
+.co-dormant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
+  padding: 12px 14px;
+  background:
+    linear-gradient(90deg, var(--line-2), transparent 70%) 0 0 / 100% 1px no-repeat,
+    linear-gradient(180deg, var(--panel-2), transparent);
+  font-size: 12px;
+  color: var(--muted);
+}
+.co-dormant > b {
+  flex-basis: 100%;
+  font: 600 11px/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.dormant {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  color: var(--ink-2);
+}
+.dormant .bld-icon {
+  width: 24px;
+  filter: saturate(0.4);
+  opacity: 0.8;
+}
+.dormant small {
+  color: var(--muted);
+}
+
+/* The players: one panel, a row each. */
+.players {
+  overflow: hidden;
+}
+.player {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  transition: background 0.3s;
+}
+.player:first-child {
+  border-top: 0;
+}
+.player.acting {
+  background:
+    linear-gradient(90deg, var(--accent), transparent 45%) 0 0 / 100% 1px no-repeat,
+    radial-gradient(90% 120% at 0 0, var(--accent-wash), transparent 60%);
+}
+.pl-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 15px/1.2 var(--display);
+}
+.pl-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.you-tag,
+.turn-tag,
+.place {
+  font: 600 10px/1 var(--display);
+  padding: 3px 6px;
+  border-radius: var(--r-xs);
+  background: var(--panel-3);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.turn-tag {
+  background: var(--accent);
+  color: var(--accent-ink);
+  margin-left: auto;
+}
+.place.p1 {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.pl-money {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 2px 0 8px;
+}
+.cash {
+  font: 700 22px/1.15 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.worth {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+/* What the game keeps secret (another player's cash or shares, side.ts): a lock and a word, quiet. */
+.secret {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font: 600 12.5px/1.2 var(--display);
+  letter-spacing: 0.02em;
+}
+.secret svg {
+  flex: none;
+  opacity: 0.8;
+}
+.pl-money .secret {
+  margin: 4px 0 2px;
+}
+.secrets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+/* A secret amount in the scoreboard: masked, no coin. */
+.pod-cash.masked {
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+.pod-cash.masked .coin {
+  display: none;
+}
+.pl-shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+/* A share certificate: the company's letter and how many. */
+.share-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 2px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--c) 9%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+  font: 700 13px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.share-chip i {
+  font-style: normal;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--r-xs);
+  display: grid;
+  place-items: center;
+  background: var(--c);
+  color: #fff;
+  font: 800 11px/1 var(--display);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line-2);
+  flex: none;
+}
+.dot.on {
+  background: var(--good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 22%, transparent);
+}
+
+.chain-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chain-tag i {
+  font-style: normal;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border-radius: var(--r-xs);
+  background: var(--c);
+  color: #fff;
+  font: 800 10.5px/1 var(--display);
+}
+.tile-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  background: var(--tile);
+  color: var(--tile-ink);
+  border: 1px solid var(--line-2);
+  font: 700 12px/1.5 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+/* A turn: a head (who, which turn, the tile on the right), under it what followed, lined up with the name. */
+.log > li {
+  padding: 9px 14px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.log > li:first-child {
+  border-top: 0;
+}
+.log > li.mine {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.log > li.final {
+  background: var(--accent-wash);
+}
+.lt-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.lt-head > b {
+  font: 600 14px/1.2 var(--display);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lt-head > .icon {
+  flex: none;
+  color: var(--accent);
+}
+.lt-face.portrait {
+  width: 24px;
+  border-radius: 50%;
+}
+.lt-no {
+  flex: none;
+  color: var(--muted);
+  font: 500 12px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.lt-placed,
+.lt-none {
+  margin-left: auto;
+  flex: none;
+}
+/* The tile, and the company it went to with its size now: "4E → L 33". */
+.lt-placed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.lt-to {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lt-size {
+  color: var(--ink-2);
+  font: 600 12.5px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.lt-none {
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Under the head, lined up with the name: what was done, to what, and the money in a column on the right. */
+.lt-body {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 6px 0 0 32px;
+}
+.log :is(.opening, .final) .lt-body {
+  margin-left: 23px;
+}
+.lt-row {
+  display: contents;
+}
+.lt-verb {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.lt-what {
+  min-width: 0;
+  color: var(--ink-2);
+}
+.lt-amt {
+  text-align: right;
+  font-weight: 700;
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lt-note {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.lt-line > span {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.lt-row.minor > * {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.lt-row.key .lt-what,
+.lt-line.key > span {
+  color: var(--ink);
+  font-weight: 600;
+}
+.log .chain-tag {
+  gap: 4px;
+  font-weight: 600;
+}
+.log .chain-tag i {
+  min-width: 16px;
+  height: 16px;
+  font-size: 9.5px;
+}
+.log .lt-row.minor .chain-tag {
+  font-weight: 500;
+}
+/* Shares bought or sold: "2× [O] 1× [L]". */
+.lt-shares {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+/* A merger, and at the end of the game each company: a small statement, a row per shareholder. */
+.lt-deal {
+  grid-column: 1 / -1;
+  margin: 2px 0 4px;
+  padding: 8px 10px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+}
+.ld-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.ld-label {
+  color: var(--accent-2);
+  font: 600 10px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ld-what {
+  color: var(--ink);
+}
+.ld-size {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ld-sub {
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+.ld-sub:first-child {
+  margin-top: 0;
+}
+.ld-table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1.25fr);
+  align-items: baseline;
+  gap: 3px 12px;
+  margin-top: 7px;
+  font-size: 13px;
+}
+.ld-th {
+  color: var(--muted);
+  font: 600 9.5px/1.3 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.ld-table .num {
+  text-align: right;
+}
+.ld-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.ld-bonus {
+  white-space: nowrap;
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+}
+.ld-bonus small {
+  color: var(--muted);
+  font-size: 11px;
+}
+/* Sold, traded and kept under each other. */
+.ld-shares {
+  display: flex;
+  flex-direction: column;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+.ld-shares small {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* Phones: the statement takes the whole width of the turn, not just the part under the name. */
+@media (max-width: 640px) {
+  .lt-body > .lt-deal {
+    margin-left: -32px;
+  }
+  .log :is(.opening, .final) .lt-body > .lt-deal {
+    margin-left: -23px;
+  }
+}
+.log b.me {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.chat-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+.chat {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 50vh;
+  overflow: auto;
+}
+.chat li {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 10px 10px 10px 3px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  animation: rise-in 0.25s var(--ease) both;
+}
+.chat li.mine {
+  align-self: flex-end;
+  border-radius: 10px 10px 3px 10px;
+  background: var(--inv);
+  border-color: var(--inv);
+  color: var(--inv-ink);
+}
+.chat li.mine .meta {
+  color: inherit;
+  opacity: 0.65;
+}
+.chat li.empty {
+  max-width: none;
+  align-self: stretch;
+  text-align: center;
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--line-2);
+}
+.chat .meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+.chat .text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-form {
+  display: flex;
+  gap: 8px;
+}
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+}
+.chat-form .icon-btn {
+  width: 44px;
+  height: 44px;
+}
+
+/* ─── Lobby ───────────────────────────────────────────────────────────────── */
+
+.lobby {
+  max-width: 540px;
+  margin: 24px auto;
+  padding: 26px 22px;
+  text-align: center;
+  animation: rise-in 0.35s var(--ease) both;
+}
+.lobby-host {
+  padding: 0 12px;
+}
+.eyebrow {
+  margin: 0;
+  font: 600 11.5px/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-2);
+}
+.lobby h2 {
+  margin: 8px 0 18px;
+  font: 700 26px/1.15 var(--display);
+}
+.code-tiles {
+  display: inline-flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.code-tile {
+  width: clamp(42px, 12vw, 54px);
+  aspect-ratio: 1 / 1.15;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r);
+  background: var(--panel-2);
+  border: 1px solid var(--line-2);
+  box-shadow:
+    inset 0 -2px 0 var(--line),
+    var(--shadow-sm);
+  color: var(--ink);
+  font: 700 clamp(22px, 6vw, 30px) / 1 var(--display);
+  animation: rise-in 0.4s var(--ease) backwards;
+}
+.code-tile:nth-child(2) {
+  animation-delay: 0.05s;
+}
+.code-tile:nth-child(3) {
+  animation-delay: 0.1s;
+}
+.code-tile:nth-child(4) {
+  animation-delay: 0.15s;
+}
+.code-tile:nth-child(5) {
+  animation-delay: 0.2s;
+}
+.seats {
+  list-style: none;
+  margin: 18px 0;
+  padding: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.seats li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--r);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  font: 600 15px/1.2 var(--display);
+}
+.seats li.invited {
+  opacity: 0.7;
+}
+.seats li.free {
+  background: transparent;
+  border: 1px dashed var(--line-2);
+  color: var(--muted);
+  font-weight: 400;
+}
+.seat-name {
+  flex: 1;
+}
+.host-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-2);
+  font-size: 12px;
+}
+.options {
+  text-align: left;
+  padding: 14px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  margin-bottom: 18px;
+}
+.opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.options > * + .opt {
+  margin-top: 12px;
+}
+
+/* Which companies: each set shows a strip of its seven colours; under the choice, the seven of the chosen set. */
+.co-choice button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.co-strip {
+  display: inline-flex;
+  gap: 2px;
+}
+.co-strip i {
+  width: 4px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--c);
+  opacity: 0.45;
+  transform: scaleY(0.7);
+  transition:
+    opacity 0.2s,
+    transform 0.25s var(--ease);
+}
+.co-choice button:hover .co-strip i {
+  opacity: 0.8;
+}
+.co-choice button.on .co-strip i {
+  opacity: 1;
+  transform: none;
+}
+.co-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.co-row li {
+  animation: rise-in 0.35s var(--ease) backwards;
+  animation-delay: calc(var(--i) * 30ms);
+}
+.options .co-row {
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+/* ─── Home ────────────────────────────────────────────────────────────────── */
+
+.home {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
+}
+.home > * {
+  animation: rise-in 0.5s var(--ease) backwards;
+}
+.home > :nth-child(2) {
+  animation-delay: 0.06s;
+}
+.home > :nth-child(3) {
+  animation-delay: 0.12s;
+}
+.home > :nth-child(4) {
+  animation-delay: 0.18s;
+}
+.home > :nth-child(n + 5) {
+  animation-delay: 0.24s;
+}
+.home-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.emblem .lot {
+  fill: none;
+  stroke: var(--line-2);
+  stroke-width: 0.8;
+}
+.emblem .stone {
+  fill: var(--stone);
+}
+.wordmark {
+  font: 800 19px/1 var(--display);
+  font-stretch: 118%;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.name-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  font: 600 14px/1.2 var(--display);
+  cursor: pointer;
+  min-width: 0;
+  max-width: 44vw;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.name-chip:hover {
+  border-color: var(--line-2);
+  background: var(--panel-2);
+}
+.name-chip .icon {
+  flex: none;
+  color: var(--muted);
+}
+.name-chip > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  display: grid;
+  place-items: center;
+  background: var(--panel-3);
+  color: var(--ink);
+  font: 700 14px/1 var(--display);
+  flex: none;
+}
+
+/* The city at night: a headline, the skyline with lit windows, and a ticker with the share prices. */
+.hero {
+  --win: #ffd27a;
+  --win-2: #243046;
+  --shade: #05070b;
+  --facade: 86%;
+  --b-line: #05070a;
+  --b-shadow: rgba(0, 0, 0, 0.45);
+  --stone: #5e6675;
+  --grid: rgba(255, 255, 255, 0.04);
+  --corner: rgba(255, 255, 255, 0.45);
+  --reach: 64px;
+  position: relative;
+  margin-top: 18px;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  color: var(--hud-ink);
+  background:
+    linear-gradient(90deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 0 0 / 50% 1px no-repeat,
+    linear-gradient(270deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 100% 0 / 50% 1px no-repeat,
+    linear-gradient(90deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 0 100% / 50% 1px no-repeat,
+    linear-gradient(270deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 100% 100% / 50% 1px no-repeat,
+    linear-gradient(180deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 0 0 / 1px 50% no-repeat,
+    linear-gradient(0deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 0 100% / 1px 50% no-repeat,
+    linear-gradient(180deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 100% 0 / 1px 50% no-repeat,
+    linear-gradient(0deg, var(--corner), var(--corner) calc(var(--reach) * 0.4), transparent var(--reach)) 100% 100% / 1px 50% no-repeat,
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 32px 32px,
+    radial-gradient(60% 55% at 50% 100%, rgba(240, 162, 12, 0.16), transparent 70%),
+    radial-gradient(80% 90% at 90% 0%, #1b2740 0%, transparent 60%),
+    linear-gradient(180deg, #0b0f17, #111725);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    var(--shadow-lg);
+}
+.hero-text {
+  position: relative;
+  padding: clamp(22px, 5vw, 40px) clamp(20px, 5vw, 40px) 0;
+}
+.hero h1 {
+  margin: 0;
+  max-width: 17ch;
+  font: 700 clamp(28px, 5.6vw, 48px) / 1.04 var(--display);
+  letter-spacing: -0.035em;
+  color: #fff;
+}
+.hero h1 strong {
+  font-weight: inherit;
+  color: var(--accent);
+}
+.hero p {
+  margin: 12px 0 0;
+  max-width: 46ch;
+  color: var(--hud-muted);
+  font-size: clamp(14.5px, 2vw, 16.5px);
+}
+.skyline {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin: clamp(14px, 3vw, 22px) 0 0;
+  padding: 0 10px;
+  overflow-x: clip;
+}
+.skyline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22) 20%, rgba(255, 255, 255, 0.22) 80%, transparent);
+}
+.skyline .bld-icon {
+  position: relative;
+  z-index: 1;
+  width: clamp(36px, 10.6vw, 88px);
+  margin: 0 -3px -6px;
+  transform-origin: 50% 100%;
+  animation: rise 0.8s var(--spring) both;
+  animation-delay: calc(0.25s + var(--i) * 70ms);
+}
+.ticker {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 40px;
+  border-top: 1px solid var(--hud-line);
+  background: rgba(0, 0, 0, 0.32);
+  font: 600 12.5px/1 var(--display);
+  overflow: hidden;
+}
+.ticker-label {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 46%;
+  padding: 0 14px;
+  border-right: 1px solid var(--hud-line);
+  background: #0b0f17;
+  color: var(--accent);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ticker-label small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--hud-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+@media (max-width: 600px) {
+  .ticker-label small {
+    display: none;
+  }
+}
+.ticker-label::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: ping 1.8s ease-out infinite;
+}
+.ticker-view {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 40px), transparent);
+  mask: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 40px), transparent);
+}
+.ticker-track {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  animation: ticker 48s linear infinite;
+}
+.hero:hover .ticker-track {
+  animation-play-state: paused;
+}
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  color: #cfd5df;
+  white-space: nowrap;
+}
+.tick b {
+  color: #fff;
+  font-weight: 700;
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums;
+}
+.tick small {
+  color: var(--hud-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.tick.off {
+  opacity: 0.5;
+}
+.tick .chain-tag {
+  font-weight: 600;
+}
+.tick .tier span {
+  background: #cfd5df;
+}
+.tick .tier .off {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.new-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+@media (min-width: 640px) {
+  .new-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.big-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 40px 14px 14px;
+  text-align: left;
+  cursor: pointer;
+}
+/* A chevron that moves along when you point at it. */
+.big-btn::after {
+  content: '';
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-top: 1.8px solid currentColor;
+  border-right: 1.8px solid currentColor;
+  opacity: 0.45;
+  transform: translateY(-50%) rotate(45deg);
+  transition:
+    transform 0.2s var(--ease),
+    opacity 0.2s;
+}
+/* Pointing at it: the corner lines darken and run on until they meet. */
+.big-btn:hover {
+  --corner: var(--ink);
+  --reach: 100%;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+.big-btn:hover::after {
+  opacity: 0.9;
+  transform: translate(3px, -50%) rotate(45deg);
+}
+.big-btn:active {
+  transform: translateY(0) scale(0.99);
+}
+.big-btn > .icon {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: var(--r);
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.big-btn span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.big-btn b {
+  font: 700 15.5px/1.25 var(--display);
+}
+.big-btn small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.big-btn.primary {
+  --fill: var(--inv);
+  --rim: var(--inv);
+  --corner: var(--accent);
+  color: var(--inv-ink);
+}
+.big-btn.primary:hover {
+  --fill: var(--inv-2);
+  --rim: var(--inv-2);
+  --corner: var(--accent);
+}
+.big-btn.primary small {
+  color: inherit;
+  opacity: 0.65;
+}
+.big-btn.primary > .icon {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.push-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-top: 14px;
+  padding: 16px;
+}
+.push-card > .icon {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: var(--r);
+  background: var(--accent-wash);
+  color: var(--accent-2);
+}
+.push-card b {
+  font: 700 15px/1.25 var(--display);
+}
+.push-card p {
+  margin: 4px 0 10px;
+  color: var(--ink-2);
+}
+.home-section {
+  margin-top: 28px;
+}
+.home-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 2px 10px;
+  font: 600 11.5px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.home-section h2::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line-2), transparent);
+}
+.home-section.hot h2 {
+  color: var(--accent-2);
+}
+.home-section.hot h2::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: ping 1.6s ease-out infinite;
+}
+.cards {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.game-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+  position: relative;
+  transition: background 0.15s;
+}
+.game-card:first-child {
+  border-top: 0;
+}
+.game-card:hover {
+  background: var(--panel-2);
+}
+.game-card.hot {
+  background: radial-gradient(70% 160% at 0 50%, var(--accent-wash), transparent 70%);
+}
+.game-card.hot::after {
+  content: '→';
+  content: '→' / '';
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-left: auto;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r);
+  background: var(--inv);
+  color: var(--inv-ink);
+  font: 600 16px/1 var(--display);
+  transition: transform 0.2s var(--ease);
+}
+.game-card.hot:hover::after {
+  transform: translateX(3px);
+}
+.game-card.invite {
+  background: radial-gradient(70% 160% at 0 50%, color-mix(in srgb, var(--good) 12%, transparent), transparent 70%);
+}
+.game-card.won .gc-status {
+  color: var(--good);
+  font-weight: 700;
+}
+.game-card .dot {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  border: 2px solid var(--panel);
+  width: 11px;
+  height: 11px;
+}
+.mini {
+  flex: none;
+  width: 100px;
+  height: auto;
+  border-radius: var(--r-sm);
+  background: var(--street);
+  box-shadow: 0 0 0 1px var(--line);
+  image-rendering: pixelated;
+}
+.lobby-mini {
+  width: 100px;
+  aspect-ratio: 97 / 73;
+  display: grid;
+  place-items: center;
+  color: var(--hud-muted);
+}
+.gc-main {
+  min-width: 0;
+}
+.gc-title {
+  font: 700 15px/1.25 var(--display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gc-status {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.game-card.hot .gc-status {
+  color: var(--accent-2);
+}
+.gc-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px 0 9px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  font: 600 13px/1 var(--display);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.15s var(--ease);
+}
+.chip:hover {
+  background: var(--panel-2);
+}
+.chip:active {
+  transform: scale(0.97);
+}
+.chip.on {
+  background: var(--inv);
+  border-color: var(--inv);
+  color: var(--inv-ink);
+}
+.notice,
+.empty-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  color: var(--ink-2);
+  margin-top: 24px;
+}
+.empty-state p {
+  margin: 0;
+}
+.home-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  justify-content: center;
+  margin-top: 40px;
+  padding-top: 20px;
+  background: var(--hline) 0 0 / 100% 1px no-repeat;
+  color: var(--muted);
+  font: 500 13.5px/1 var(--display);
+}
+.home-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.home-foot a:hover {
+  color: var(--ink);
+}
+
+/* ─── Settings and rules ──────────────────────────────────────────────────── */
+
+.settings,
+.rules {
+  padding: 18px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.settings > *,
+.rules > * {
+  animation: rise-in 0.45s var(--ease) backwards;
+}
+.settings > :nth-child(2),
+.rules > :nth-child(2) {
+  animation-delay: 0.05s;
+}
+.settings > :nth-child(n + 3),
+.rules > :nth-child(n + 3) {
+  animation-delay: 0.1s;
+}
+.card {
+  padding: 18px 20px;
+}
+.card h2 {
+  margin: 0 0 8px;
+  font: 700 17px/1.25 var(--display);
+}
+.card ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.card li {
+  margin: 6px 0;
+}
+.about {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 8px 0 24px;
+}
+/* Settings: which version you have, and whether the server has a newer one (src/version.ts). */
+.version {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 6px;
+}
+.version b {
+  font: 700 24px/1 var(--display);
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.version span {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.version-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.version-state.good {
+  color: var(--ink-2);
+}
+.version-state.good .icon {
+  color: var(--good);
+}
+.version-state.new {
+  color: var(--ink);
+}
+/* ─── Sheets, menus, toasts ───────────────────────────────────────────────── */
+
+dialog.sheet {
+  padding: 0;
+  width: min(500px, calc(100vw - 24px));
+  max-height: min(86dvh, 760px);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: sheet-in 0.26s var(--ease);
+}
+dialog.sheet:not([open]) {
+  display: none;
+}
+dialog.sheet.closing {
+  animation: sheet-out 0.16s ease forwards;
+}
+dialog.sheet::backdrop {
+  background: rgba(8, 10, 15, 0.5);
+  backdrop-filter: blur(4px);
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@media (max-width: 600px) {
+  dialog.sheet {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: var(--r) var(--r) 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      transform: translateY(100%);
+    }
+  }
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 12px 14px 20px;
+  background: var(--hline) 0 100% / 100% 1px no-repeat;
+}
+.sheet-head h2 {
+  margin: 0;
+  font: 700 17px/1.25 var(--display);
+}
+.sheet-head .icon-btn {
+  width: 32px;
+  height: 32px;
+  box-shadow: none;
+}
+.sheet-body {
+  padding: 8px 20px 22px;
+  overflow: auto;
+}
+.menu-list {
+  display: flex;
+  flex-direction: column;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 0 8px;
+  margin: 0 -8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  font: 500 15px/1 var(--display);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.menu-item:hover {
+  background: var(--panel-2);
+}
+.menu-item .icon {
+  color: var(--muted);
+}
+.menu-item:last-child {
+  border-bottom: 0;
+}
+.menu-item.danger,
+.menu-item.danger .icon {
+  color: var(--bad);
+}
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(460px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  padding: 11px 16px;
+  border-radius: var(--r-card);
+  background: var(--hud);
+  color: var(--hud-ink);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    var(--shadow-lg);
+  font-size: 14px;
+  font-weight: 500;
+  animation: toast-in 0.3s var(--ease);
+  transition:
+    opacity 0.4s,
+    transform 0.4s;
+}
+.toast.good {
+  background:
+    linear-gradient(90deg, transparent, var(--good) 30%, var(--good) 70%, transparent) 0 100% / 100% 1px no-repeat,
+    var(--hud);
+}
+.toast.error {
+  background:
+    linear-gradient(90deg, transparent, var(--bad) 30%, var(--bad) 70%, transparent) 0 100% / 100% 1px no-repeat,
+    var(--hud);
+}
+.toast.clickable {
+  cursor: pointer;
+}
+.toast.out {
+  opacity: 0;
+  transform: translateY(8px);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ─── Typography: a trading floor — tight titles, quiet labels, ticker digits ─ */
+
+/* Titles: bold and tight. */
+.tb-title h1,
+.action h3,
+.lobby h2,
+.card h2,
+.sheet-head h2,
+.since h3,
+.hero h1 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+/* Money and counts: narrow with fixed-width digits, like a ticker. */
+.pod-cash,
+.co-price,
+.cash,
+.st-cash,
+.br-price,
+.st-ctl output,
+.stepper.static output,
+.float-at,
+.cine-bonus .money,
+.spot .badge,
+.code-input,
+.tile .t-label,
+.tag {
+  font-stretch: 88%;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.code-tile {
+  font-stretch: 100%;
+}
+.cell .label {
+  font-stretch: 85%;
+}
+/* Names: a touch tighter. */
+.co-name,
+.cc-name,
+.pl-head,
+.gc-title,
+.tb-text b,
+.seats li,
+.big-btn b,
+.cine-owner b {
+  letter-spacing: -0.01em;
+}
+@media (max-width: 600px) {
+  .btn.wide {
+    font-size: 14px;
+  }
+  .co-price {
+    font-size: 17px;
+  }
+}
+
+/* ─── The value card ("waardekaart", src/ui/valuecard.ts) ────────────────────
+   A rate card: a row per share price, a column per price class with the sizes that give that price, the bonuses on the
+   right. Rows with a company on them are inked, the rest stays muted; markers in the companies' colours say where each
+   one stands. A company in focus shows its way up its column (dashed: how many buildings more), the others step back. */
+dialog.sheet.value-sheet {
+  width: min(720px, calc(100vw - 24px));
+}
+@media (max-width: 600px) {
+  dialog.sheet.value-sheet {
+    width: 100vw;
+  }
+}
+.value-sheet .sheet-body {
+  padding-top: 6px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.vc {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.vc-scroll {
+  overflow-x: auto;
+}
+.vc-table {
+  width: 100%;
+  min-width: 300px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.vc-table th,
+.vc-table td {
+  padding: 0 8px;
+  text-align: left;
+  vertical-align: middle;
+}
+.vc-table thead th {
+  padding-bottom: 10px;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--line-2);
+  font: 600 10.5px/1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.vc-table thead small {
+  display: block;
+  margin-top: 3px;
+  font: 500 11px/1.2 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+thead .vc-price {
+  width: 15%;
+}
+thead .vc-tier {
+  width: 20%;
+}
+thead .vc-major {
+  width: 13%;
+}
+thead .vc-minor {
+  width: 12%;
+}
+.vc-table :is(.vc-major, .vc-minor) {
+  text-align: right;
+}
+.vc-tier,
+.vc-cell,
+.vc-major {
+  border-left: 1px solid var(--line);
+}
+.vc-tier-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-2);
+}
+.vc-keys {
+  display: flex;
+  gap: 3px;
+  margin-top: 7px;
+}
+.vc-key {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: var(--c);
+  color: #fff;
+  font: 800 10.5px/1 var(--display);
+  letter-spacing: 0;
+  text-transform: none;
+}
+button.vc-key {
+  cursor: pointer;
+  transition:
+    transform 0.15s var(--ease),
+    box-shadow 0.2s;
+}
+button.vc-key:hover {
+  transform: translateY(-1px);
+}
+.vc-key.off {
+  background: transparent;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.vc-key.on {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 3.5px var(--c);
+}
+
+/* The rows. */
+.vc-row > * {
+  height: 38px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.25s;
+}
+.vc-row:last-child > * {
+  border-bottom: 0;
+}
+.vc-row .vc-price {
+  font: 700 14px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.vc-row :is(.vc-major, .vc-minor) {
+  font: 600 13px/1.15 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.vc-row.held .vc-price,
+.vc-row.held :is(.vc-major, .vc-minor),
+.vc.static .vc-row :is(.vc-price, .vc-major, .vc-minor) {
+  color: var(--ink);
+}
+.vc-row.on > * {
+  background-color: color-mix(in srgb, var(--c) 8%, transparent);
+}
+.vc .narrow-only {
+  display: none;
+}
+.vc-row .vc-major small {
+  font: 500 11px/1.2 var(--display);
+  color: var(--muted);
+}
+
+/* A cell: the sizes that give this row's price, and who stands there. */
+.vc-cell.none {
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--line) 70%, transparent) 6px 7px);
+}
+.vc-cell.path {
+  background-color: color-mix(in srgb, var(--c) 6%, transparent);
+}
+.vc-row.on .vc-cell.path {
+  background-color: color-mix(in srgb, var(--c) 15%, transparent);
+}
+.vc-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 0;
+}
+/* Beside the size while there is room for at least two markers (wrapping among themselves), else under it. */
+.vc-marks {
+  flex: 1 1 56px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.vc-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 2.6em;
+  font: 500 12.5px/1 var(--display);
+  color: var(--ink-2);
+}
+.vc-size span {
+  display: inline-flex;
+  color: var(--muted);
+}
+.vc-mark,
+.vc-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px 0 1px;
+  border-radius: var(--r-sm);
+  font: 700 12px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vc-mark {
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  background: color-mix(in srgb, var(--c) 14%, var(--panel));
+  color: var(--ink);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--c) 30%, transparent);
+  cursor: pointer;
+  transition:
+    opacity 0.25s,
+    transform 0.15s var(--ease),
+    box-shadow 0.2s;
+}
+.vc-mark:hover {
+  transform: translateY(-1px);
+}
+.vc-mark i,
+.vc-ghost i,
+.vc-letter {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-xs);
+  background: var(--c);
+  color: #fff;
+  font: 800 10px/1 var(--display);
+  font-style: normal;
+}
+.vc-mark.on {
+  border-color: var(--c);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent);
+}
+.vc.focusing .vc-mark:not(.on) {
+  opacity: 0.35;
+}
+.vc-ghost {
+  border: 1px dashed color-mix(in srgb, var(--c) 70%, transparent);
+  color: color-mix(in srgb, var(--c) 62%, var(--ink));
+}
+.vc-ghost i {
+  background: transparent;
+  color: var(--c);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent);
+}
+/* A marker whose company changed size while the card was open: a ring in its colour (it glides to its new row). */
+.vc-mark.grew {
+  animation: vc-grew 1.1s var(--ease);
+}
+@keyframes vc-grew {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 70%, transparent);
+    background: color-mix(in srgb, var(--c) 40%, var(--panel));
+  }
+  to {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--c) 0%, transparent);
+  }
+}
+/* Opening: the rows come in from the top, then the markers drop into place; a new focus fills in its way up. */
+.vc.enter .vc-row {
+  animation: vc-row 0.4s var(--ease) both;
+  animation-delay: calc(var(--i) * 22ms);
+}
+.vc.enter .vc-mark {
+  animation: vc-drop 0.5s var(--spring) both;
+  animation-delay: calc(220ms + var(--i) * 22ms);
+}
+.vc.refocus .vc-ghost {
+  animation: vc-ghost 0.35s var(--ease) both;
+  animation-delay: calc(var(--i) * 30ms);
+}
+@keyframes vc-row {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes vc-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.7);
+  }
+}
+@keyframes vc-ghost {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+
+.vc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.vc-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.vc-legend .vc-tip {
+  flex-basis: 100%;
+  color: var(--ink-2);
+}
+
+/* Next step: per company where it stands, and what the next price takes. */
+.vc-h {
+  margin: 2px 0 6px;
+  font: 600 11px/1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.vc-list {
+  display: flex;
+  flex-direction: column;
+}
+.vc-co {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto 104px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 9px 8px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.vc-co:hover {
+  background-color: var(--panel-2);
+}
+.vc-co.on {
+  background-color: color-mix(in srgb, var(--c) 9%, transparent);
+}
+.vc-letter {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+.vc-co-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.vc-co-main b {
+  font: 700 14px/1.15 var(--display);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vc-co-main small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.vc-co-now {
+  font: 700 16px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.vc-co-next {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.vc-co-next b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 14px/1 var(--display);
+  color: var(--good);
+}
+.vc-co-next b .icon {
+  color: var(--muted);
+}
+.vc-co-next small {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.vc-co-next.top small {
+  font-weight: 600;
+  color: var(--accent-2);
+}
+.vc-none {
+  margin: 0;
+}
+
+/* Phones: the second bonus moves under the first; a little less room per cell. */
+@media (max-width: 520px) {
+  .vc .wide-only,
+  .vc-minor {
+    display: none;
+  }
+  .vc .narrow-only {
+    display: block;
+  }
+  thead .vc-price {
+    width: 17%;
+  }
+  thead .vc-tier {
+    width: 21%;
+  }
+  thead .vc-major {
+    width: 20%;
+  }
+  .vc-table th,
+  .vc-table td {
+    padding: 0 5px;
+  }
+  .vc-row .vc-price {
+    font-size: 13px;
+  }
+  .vc-size {
+    min-width: 0;
+    font-size: 12px;
+  }
+  .vc-tier-name .tier {
+    display: none;
+  }
+  .vc-co {
+    grid-template-columns: 20px minmax(0, 1fr) auto 92px;
+    gap: 10px;
+    padding: 9px 4px;
+  }
+}
+
+/* Under the exchange: the way to the value card (with its key, where there's a keyboard). */
+.vc-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  color: var(--ink-2);
+  font: 600 13px/1 var(--display);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.vc-link:hover {
+  border-color: var(--line-2);
+  background-color: var(--panel-2);
+  color: var(--ink);
+}
+.vc-link .icon {
+  color: var(--muted);
+}
+.vc-link kbd {
+  margin-left: auto;
+  padding: 3px 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-xs);
+  background: var(--panel-2);
+  color: var(--muted);
+  font: 600 10.5px/1 var(--display);
+}
+@media (hover: none) {
+  .vc-link kbd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ─── A game continued from a real table (table.ts) ───────────────────────── */
+
+.table-offer {
+  margin-bottom: 18px;
+}
+.table-offer .hint {
+  margin: 8px auto 0;
+  max-width: 400px;
+}
+.table-card {
+  text-align: left;
+  padding: 14px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  margin-bottom: 18px;
+}
+.table-card .hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.tc-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.tc-head canvas.mini {
+  flex: none;
+  width: 120px;
+  height: auto;
+  border-radius: var(--r-xs);
+  image-rendering: pixelated;
+}
+.tc-about {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font: 600 15px/1.25 var(--display);
+}
+.tc-about .row {
+  margin-top: 6px;
+}
+.tc-players {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tc-players li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 4px 6px 4px 10px;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font: 600 14px/1.2 var(--display);
+}
+.tc-players li.invited {
+  opacity: 0.6;
+}
+.tc-no {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 12px;
+}
+.tc-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tc-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.tc-state.ready {
+  color: var(--good);
+  font-weight: 600;
+}
+.tc-first {
+  padding: 3px 8px;
+  border-radius: var(--r-xs);
+  background: var(--accent-wash);
+  color: var(--accent-2);
+  font-size: 12px;
+}
+.tc-players .chip {
+  min-height: 30px;
+  padding: 0 10px;
+  box-shadow: none;
+}
+.tc-players .chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.tc-up {
+  width: 30px;
+  height: 30px;
+  box-shadow: none;
+}
+.tc-mine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font: 600 14px/1.3 var(--display);
+}
+.tc-mine > .icon {
+  color: var(--good);
+  flex: none;
+}
+.tc-mine > span {
+  flex: 1;
+}
+.tc-mine.todo {
+  display: block;
+}
+
+dialog.sheet.table-sheet {
+  width: min(600px, calc(100vw - 24px));
+  max-height: min(92dvh, 900px);
+}
+@media (max-width: 600px) {
+  dialog.sheet.table-sheet {
+    width: 100vw;
+  }
+}
+.table-sheet .sheet-body {
+  padding-inline: 14px;
+}
+.table-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.table-photo img {
+  max-width: 100%;
+  max-height: 26dvh;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+}
+.table-photo .hint,
+.tp-busy {
+  margin: 0;
+  text-align: center;
+}
+.tp-busy {
+  padding: 10px 0;
+  font-weight: 600;
+}
+
+/* The board from above: every square a button with its label. */
+.table-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  background: var(--line-2);
+  user-select: none;
+}
+.tg-cell {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--lot);
+  color: var(--lot-ink);
+  font: 600 clamp(8px, 2.3vw, 11.5px) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background 0.12s,
+    transform 0.12s var(--ease);
+}
+.tg-cell:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.tg-cell.loose {
+  background: var(--loose);
+  color: #fff;
+  font-weight: 700;
+}
+.tg-cell.chain {
+  background: var(--c);
+  color: #fff;
+  font-weight: 700;
+}
+.tg-cell.mine {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 800;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-ink) 55%, transparent);
+}
+.tg-cell.taken {
+  opacity: 0.5;
+  cursor: default;
+}
+.tg-cell.mate {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.tg-cell.sel {
+  box-shadow:
+    inset 0 0 0 2px var(--panel),
+    0 0 0 2px var(--ink);
+  position: relative;
+  z-index: 1;
+}
+/* What the tapped tile is, and what to do with it: stays in view under the board while the sheet scrolls. */
+.table-bar {
+  position: sticky;
+  bottom: -22px;
+  z-index: 2;
+  min-height: 64px;
+  margin: 0 -14px;
+  padding: 10px 16px 12px;
+  background: var(--panel);
+}
+.table-bar:has(.tbar-head) {
+  box-shadow: 0 -1px 0 var(--line-2);
+}
+.table-bar .hint {
+  margin: 0;
+}
+.tbar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font: 600 14px/1.3 var(--display);
+}
+.chip.hotel {
+  padding-left: 6px;
+}
+.chip.hotel i {
+  font-style: normal;
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border-radius: var(--r-xs);
+  background: var(--c);
+  color: #fff;
+  font: 800 11px/1 var(--display);
+}
+.chip:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.table-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  background: var(--hline) 0 0 / 100% 1px no-repeat;
+}
+.table-warn {
+  margin: 0;
+  color: var(--accent-2);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+/* What a player holds: tiles, notes, shares. */
+.ts-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0 6px;
+}
+.ts-head:first-child {
+  margin-top: 4px;
+}
+.ts-head .field-label {
+  margin: 0;
+}
+.ts-head .money {
+  margin-left: auto;
+  font: 700 17px/1 var(--display);
+}
+.ts-tiles {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+}
+.table-sheet .ts-head + .hint {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.ts-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 6px 18px;
+}
+.ts-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+}
+.ts-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.ts-note {
+  font: 600 15px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.counter .icon-btn {
+  width: 36px;
+  height: 36px;
+  box-shadow: none;
+}
+.counter input.step-n {
+  width: 50px;
+  min-height: 36px;
+  padding: 0 4px;
+  text-align: center;
+  font: 700 16px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+}
+.table-sheet .btn.wide {
+  margin-top: 18px;
+}
+.table-photo .btn.wide {
+  margin-top: 0;
+}
+
+/* Airplane mode (the iPhone app): the phones nearby, in the dialog. */
+.seats.nearby li {
+  gap: 10px;
+}
+.seats.nearby .seat-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.seats.nearby .near-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seats.nearby small {
+  color: var(--muted);
+  font: 400 13px/1.3 var(--sans);
+}
+.nearby-none {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r);
+  color: var(--muted);
+  font-size: 14px;
+}
+.panel.wait .notice {
+  margin: 8px 0 0;
+}
+.notice.denied {
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+}
+.notice.denied p {
+  margin: 0;
+}
+.panel.wait .notice.denied {
+  margin-top: 8px;
+}
+.nearby-check {
+  margin: 0;
+  font-size: 14px;
+}

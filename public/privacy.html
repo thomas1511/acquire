@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy · Liquidate</title>
+    <meta name="description" content="Wat Liquidate over je bewaart en waarom." />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <script>
+      // One language: Dutch, or English with ?lang=en. Set before the page draws, so the other one never flashes.
+      (function () {
+        var en = new URLSearchParams(location.search).get('lang') === 'en';
+        document.documentElement.lang = en ? 'en' : 'nl';
+        document.documentElement.setAttribute('data-lang', en ? 'en' : 'nl');
+        if (en) document.title = 'Privacy · Liquidate';
+      })();
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #f3eee4;
+        --paper: #fbf8f2;
+        --ink: #1b2535;
+        --ink-2: #4c5668;
+        --navy: #1e3557;
+        --line: rgba(30, 53, 87, 0.14);
+        --link: #1f56b8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --page: #0e1624;
+          --paper: #152033;
+          --ink: #ece6da;
+          --ink-2: #b4b9c4;
+          --navy: #c4d3ee;
+          --line: rgba(236, 230, 218, 0.14);
+          --link: #8fb4f5;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px 48px;
+        background: var(--page);
+        color: var(--ink);
+        font: 16.5px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      main {
+        max-width: 700px;
+        margin: 0 auto;
+        padding: 28px 32px 32px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+      }
+      @media (max-width: 520px) {
+        main {
+          padding: 20px 18px 24px;
+          border-radius: 14px;
+        }
+      }
+      /* Only the chosen language shows; without JavaScript that is Dutch. */
+      html:not([data-lang='en']) section[lang='en'],
+      html[data-lang='en'] section[lang='nl'] {
+        display: none;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin-bottom: 22px;
+        font-size: 15px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--navy);
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .brand img {
+        width: 28px;
+        height: 28px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        color: var(--navy);
+        font: 700 32px/1.15 'Iowan Old Style', 'Palatino Linotype', Charter, Georgia, serif;
+        letter-spacing: -0.01em;
+      }
+      h2 {
+        margin: 30px 0 6px;
+        color: var(--navy);
+        font: 700 20px/1.3 'Iowan Old Style', 'Palatino Linotype', Charter, Georgia, serif;
+      }
+      .date {
+        margin: 0 0 18px;
+        color: var(--ink-2);
+        font-size: 14.5px;
+      }
+      .lead {
+        font-size: 17.5px;
+      }
+      ul {
+        padding-left: 1.2em;
+      }
+      li {
+        margin-bottom: 10px;
+      }
+      li::marker {
+        color: var(--navy);
+      }
+      a {
+        color: var(--link);
+        text-underline-offset: 2px;
+      }
+      .no {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 14px 0 4px;
+        padding: 0;
+        list-style: none;
+      }
+      .no li {
+        margin: 0;
+        padding: 3px 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        font-size: 14.5px;
+        color: var(--ink-2);
+      }
+      footer {
+        margin-top: 28px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+        color: var(--ink-2);
+        font-size: 14.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- ─── Nederlands ─────────────────────────────────────────────────── -->
+      <section lang="nl">
+        <div class="bar">
+          <a class="brand" href="./"><img src="favicon.svg" alt="" />Liquidate</a>
+          <a href="?lang=en" lang="en" hreflang="en">English</a>
+        </div>
+
+        <h1>Privacy</h1>
+        <p class="date">Laatst bijgewerkt: 22 november 2026</p>
+
+        <p class="lead">
+          Liquidate is een bordspel voor 2 tot 6 spelers dat dagen mag duren. Je hebt er geen account voor nodig, en we
+          bewaren alleen wat nodig is om samen te kunnen spelen.
+        </p>
+        <ul class="no" aria-label="Wat er niet in zit">
+          <li>geen trackingcookies</li>
+          <li>geen trackers</li>
+          <li>geen advertenties</li>
+          <li>geen analysediensten van anderen</li>
+        </ul>
+
+        <h2>Wat we bewaren, en waarom</h2>
+        <ul>
+          <li>
+            <b>Een willekeurige apparaatcode.</b> Je browser maakt bij de eerste keer een geheime, willekeurige code en
+            bewaart die zelf, ook in een cookie (zodat Liquidate je na 'Zet op beginscherm' op een iPhone herkent). Zo
+            weet de server dat jij het bent, zonder wachtwoord. Op de server staat alleen een hash van die code (een
+            afgeleide waaruit je de code niet kunt terughalen). De code zegt niets over wie je bent.
+          </li>
+          <li>
+            <b>Je spelersnaam.</b> Die kies je zelf. Je medespelers zien hem in jullie potjes, en wie jou uitnodigt ziet
+            hem in de lijst met eerdere tegenstanders. Gebruik dus geen echte naam als je dat niet wilt.
+          </li>
+          <li>
+            <b>Je e-mailadres, alleen als je dat wilt.</b> Je hebt het niet nodig om te spelen. Vul je het in, dan
+            gebruiken we het voor twee dingen: om je naam te bewaren, zodat je hem op een ander apparaat terugkrijgt met
+            een code die we je mailen, en, als je dat aanzet, om je een mail te sturen als je aan zet bent. Andere
+            spelers zien je adres niet en we sturen geen nieuwsbrieven of reclame. Je haalt het adres weg en zet de mails
+            uit bij Instellingen in het spel.
+          </li>
+          <li>
+            <b>Je potjes.</b> Van elk potje bewaren we wie er meedoet, alle zetten, de chatberichten en de uitslag. Dat
+            is het spel zelf: de server houdt het bord bij, zodat iedereen op zijn eigen moment kan spelen. Je
+            medespelers zien je zetten en je chatberichten; je tegels in de hand ziet alleen jij.
+          </li>
+          <li>
+            <b>Pushmeldingen, als je die aanzet.</b> Je browser geeft ons dan een adres bij zijn eigen pushdienst
+            (Google bij Chrome, Edge en Android, Mozilla bij Firefox, Apple bij Safari), met sleutels om de melding te
+            versleutelen. Daarmee laten we je weten dat je aan zet bent of dat iemand je uitnodigt. De melding gaat via
+            die pushdienst, versleuteld: de dienst kan de inhoud niet lezen. Zet je meldingen uit, dan gooien we dat
+            adres weg.
+          </li>
+          <li>
+            <b>Gebruikscijfers.</b> Om te zien hoeveel er gespeeld wordt, houdt onze eigen server bij welk apparaat (als
+            hash) op welke dag actief was, en hoeveel potjes er beginnen en aflopen. Wie op welke dag actief was, wissen
+            we na 30 dagen; daarna blijven alleen de totalen over, zoals ‘34 apparaten op 3 oktober’.
+          </li>
+          <li>
+            <b>Geen IP-adressen.</b> We slaan je IP-adres niet op. Om misbruik tegen te gaan (bijvoorbeeld iemand die
+            duizenden codes probeert), tellen we pogingen per adres met een gezouten hash van dat adres, die na korte
+            tijd weer verdwijnt. Onze webserver houdt geen bezoekerslogboek bij.
+          </li>
+        </ul>
+
+        <h2>Wat alleen op je apparaat blijft</h2>
+        <p>
+          De apparaatcode zelf, je taal en andere instellingen, en potjes tegen de computer (daarvan hoort de server
+          alleen dat er een begon, niet hoe het afliep). Wis je de gegevens van je browser, dan ben je voor ons een
+          nieuw apparaat; je naam krijg je dan terug met je e-mailadres, als je dat had ingevuld.
+        </p>
+
+        <h2>Waar het staat en wie het ziet</h2>
+        <p>
+          Alles staat op onze eigen server in Nederland, bij TransIP. De mails gaan via de mailserver van TransIP.
+          Pushmeldingen gaan, alleen als je ze aanzet, via de pushdienst van je browser (zie boven). Maak je een foto van
+          een echt bord of van je tegels om daarmee verder te spelen, dan gaat die foto naar Anthropic (de maker van
+          Claude), die hem voor ons uitleest; wij bewaren de foto niet. Verder delen we niets met anderen, verkopen we
+          niets en gebruiken we niets voor reclame.
+        </p>
+
+        <h2>Alles laten verwijderen</h2>
+        <p>
+          Kies in het spel <i>Instellingen</i> › <i>Speler verwijderen</i>. Dan wissen we alles wat de server over jou
+          bewaart: je naam, je e-mailadres, je potjes, je apparaten en je pushmeldingen. Potjes die nog bezig zijn,
+          eindigen alsof je opgaf. Alleen je e-mailadres weghalen kan ook, bij Instellingen. Kun je het spel niet meer
+          openen? Mail ons met je spelersnaam, dan doen wij het.
+        </p>
+        <p>
+          Je mag ons altijd vragen welke gegevens we van je hebben, en ze laten verbeteren of wissen. Kom je er met ons
+          niet uit, dan kun je een klacht indienen bij de Autoriteit Persoonsgegevens.
+        </p>
+
+        <h2>Kinderen</h2>
+        <p>
+          Liquidate vraagt geen persoonsgegevens; een zelfverzonnen naam is genoeg. Ben je jonger dan 16, vraag dan eerst
+          aan je ouder of verzorger of je je e-mailadres mag invullen.
+        </p>
+
+        <h2>Contact</h2>
+        <p>
+          Liquidate is een hobbyproject van TiTho Games. Vragen over privacy:
+          <a href="mailto:info@titho.nl">info@titho.nl</a><!-- TODO: contactadres bevestigen -->.
+        </p>
+
+        <footer>Verandert er iets aan wat we bewaren, dan passen we deze pagina aan en zetten we de datum bovenaan bij.</footer>
+      </section>
+
+      <!-- ─── English ────────────────────────────────────────────────────── -->
+      <section lang="en">
+        <div class="bar">
+          <a class="brand" href="./"><img src="favicon.svg" alt="" />Liquidate</a>
+          <a href="?lang=nl" lang="nl" hreflang="nl">Nederlands</a>
+        </div>
+
+        <h1>Privacy</h1>
+        <p class="date">Last updated: 22 November 2026</p>
+
+        <p class="lead">
+          Liquidate is a board game for 2 to 6 players that can take days. You don't need an account, and we only keep
+          what is needed to play together.
+        </p>
+        <ul class="no" aria-label="What it doesn't have">
+          <li>no tracking cookies</li>
+          <li>no trackers</li>
+          <li>no ads</li>
+          <li>no third-party analytics</li>
+        </ul>
+
+        <h2>What we keep, and why</h2>
+        <ul>
+          <li>
+            <b>A random device code.</b> The first time you play, your browser makes a secret random code and keeps it,
+            also in a cookie (so Liquidate still recognises you after 'Add to Home Screen' on an iPhone). That is how the
+            server knows it's you, without a password. The server only stores a hash of that code (a
+            derivative the code can't be recovered from). The code says nothing about who you are.
+          </li>
+          <li>
+            <b>Your player name.</b> You choose it yourself. Your fellow players see it in your games, and someone who
+            invites you sees it in their list of earlier opponents. So don't use your real name if you'd rather not.
+          </li>
+          <li>
+            <b>Your e-mail address, only if you want.</b> You don't need it to play. If you enter it, we use it for two
+            things: to keep your name, so you can get it back on another device with a code we e-mail you, and, if you
+            turn this on, to e-mail you when it's your turn. Other players never see your address and we don't send
+            newsletters or ads. You can remove the address and turn the e-mails off under Settings in the game.
+          </li>
+          <li>
+            <b>Your games.</b> For every game we keep who plays, all moves, the chat messages and the result. That is the
+            game itself: the server keeps the board, so everyone can play at their own moment. Your fellow players see your
+            moves and chat messages; only you see the tiles in your hand.
+          </li>
+          <li>
+            <b>Push notifications, if you turn them on.</b> Your browser then gives us an address at its own push service
+            (Google for Chrome, Edge and Android, Mozilla for Firefox, Apple for Safari), with keys to encrypt the
+            notification. We use it to tell you it's your turn or that someone invites you. The notification goes through
+            that push service, encrypted: the service can't read what it says. If you turn notifications off, we throw that
+            address away.
+          </li>
+          <li>
+            <b>Usage counts.</b> To see how much the game is played, our own server keeps which device (as a hash) was
+            active on which day, and how many games start and finish. Who was active on which day is deleted after 30
+            days; after that only the totals remain, such as “34 devices on 3 October”.
+          </li>
+          <li>
+            <b>No IP addresses.</b> We don't store your IP address. To stop abuse (someone trying thousands of codes, for
+            instance), we count attempts per address using a salted hash of that address, which disappears again after a
+            short while. Our web server keeps no visitor log.
+          </li>
+        </ul>
+
+        <h2>What stays on your device</h2>
+        <p>
+          The device code itself, your language and other settings, and games against the computer (the server only
+          hears that one started, not how it ended). If you clear your browser's data, you are a new device to us; you get
+          your name back with your e-mail address, if you entered one.
+        </p>
+
+        <h2>Where it is kept and who sees it</h2>
+        <p>
+          Everything is kept on our own server in the Netherlands, at TransIP. E-mails go through TransIP's mail server.
+          Push notifications, only if you turn them on, go through your browser's push service (see above). If you take
+          a photo of a real board or of your tiles to play on from it, that photo goes to Anthropic (the maker of
+          Claude), which reads it for us; we don't keep the photo. Apart from that we share nothing with anyone, sell
+          nothing and use nothing for advertising.
+        </p>
+
+        <h2>Having everything deleted</h2>
+        <p>
+          In the game, choose <i>Settings</i> › <i>Delete player</i>. We then erase everything the server keeps about you:
+          your name, your e-mail address, your games, your devices and your push notifications. Games that are still going
+          end as if you resigned. You can also remove just your e-mail address, under Settings. Can't open the game any
+          more? E-mail us with your player name and we'll do it for you.
+        </p>
+        <p>
+          You can always ask us which data we have about you, and have it corrected or erased. If we can't sort it out
+          together, you can file a complaint with the Dutch Data Protection Authority (Autoriteit Persoonsgegevens).
+        </p>
+
+        <h2>Children</h2>
+        <p>
+          Liquidate doesn't ask for any personal data; a made-up name is enough. If you're under 16, ask your parent or
+          guardian first before you enter your e-mail address.
+        </p>
+
+        <h2>Contact</h2>
+        <p>
+          Liquidate is a hobby project by TiTho Games. Questions about privacy:
+          <a href="mailto:info@titho.nl">info@titho.nl</a><!-- TODO: contactadres bevestigen -->.
+        </p>
+
+        <footer>If what we keep changes, we update this page and the date at the top.</footer>
+      </section>
+    </main>
+  </body>
+</html>
